@@ -138,6 +138,8 @@ const nf=(v,d=2)=>v==null||isNaN(v)?'–':Number(v).toLocaleString('pt-BR',{mini
 const fd=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'—',fdy=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'—';
 const DS=['dom','seg','ter','qua','qui','sex','sáb'],dsem=s=>DS[new Date(s+'T00:00:00Z').getUTCDay()];
 const sum=a=>a.reduce((s,x)=>s+(+x||0),0),p2=n=>String(n).padStart(2,'0'),isoL=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const norm=s=>String(s).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+const p18=()=>{const h=new Date(),m=h.getDate()<=18?h:new Date(h.getFullYear(),h.getMonth()+1,1);return m.getFullYear()+'-'+p2(m.getMonth()+1)+'-18'};
 function titulo(s){const peq=new Set(['de','da','do','das','dos','e']);return String(s).trim().split(/\s+/).map((w,i)=>{if(/\d/.test(w))return w;if(w.length>3&&w===w.toUpperCase())w=w.toLowerCase();if(i>0&&peq.has(w.toLowerCase()))return w.toLowerCase();return w.charAt(0).toUpperCase()+w.slice(1)}).join(' ')}
 const ROT={ok:'Concluído',and:'Em andamento',agu:'Aguardando',fin:'Finalizando'};
 let R=null,M=null,FA='',FS='';
@@ -157,6 +159,7 @@ function modelo(R){
  const grupos=ordem.map(g=>({nome:g,itens:A.filter(a=>a.grupo===g).sort((a,b)=>b.p-a.p)}));let n=0;grupos.forEach(g=>g.itens.forEach(a=>a.n=++n));
  const esc=sum(A.map(a=>a.escopo)),feito=sum(A.map(a=>a.feito)),pend=sum(A.map(a=>a.escopo-a.feito));
  const hoje=isoL(new Date());let du=0;
+ if(!CFG.prazo||CFG.prazo<hoje)CFG.prazo=p18(); // sem prazo publicado (ou já vencido): próximo dia 18
  if(CFG.prazo)for(let d=new Date(hoje+'T00:00:00Z'),f=new Date(CFG.prazo+'T00:00:00Z');d<=f;d.setUTCDate(d.getUTCDate()+1)){const w=d.getUTCDay();if(w>=1&&w<=5)du++}
  du=Math.max(0,du-(+CFG.desc||0));
  const cont={ok:0,and:0,agu:0};A.forEach(a=>cont[a.st==='fin'?'and':a.st]++);
@@ -173,7 +176,7 @@ function render(){
  const C=M.CFG,t=(C.titulo||'ATIVOS PRIORITÁRIOS').trim().toUpperCase().split(/\s+/);
  $('#titulo').innerHTML=esc(t[0])+(t.length>1?' <em>'+esc(t.slice(1).join(' '))+'</em>':'');document.title=(C.titulo||'Ativos prioritários')+' | Visualização';
  const sl=(C.selo||'').trim();$('#selo').textContent=sl.toUpperCase();$('#selo').hidden=!sl;
- $('#sub').innerHTML=`Medições até <b>${fdy(M.ult)}</b> · Atualizado em <b>${R.data?fdy(R.data):fdy(R.gerado&&R.gerado.slice(0,10))}</b>`;
+ $('#sub').innerHTML=`Medições até <b>${fdy(M.ult)}</b> · Atualizado em <b>${R.atualizado?fdy(isoL(new Date(R.atualizado))):R.data?fdy(R.data):fdy(R.gerado&&R.gerado.slice(0,10))}</b>`;
  const vis=M.A.filter(a=>(!FA||a.grupo===FA)&&(!FS||a.st===FS||(FS==='and'&&a.st==='fin')));
  let h=`<section class="resumo">
   <div class="r1"><div class="big">${nf(M.pct,0)}<small>%</small></div><div><b>do escopo realizado</b><span>${nf(M.feito,0)} de ${nf(M.esc,0)} m² · ${M.A.length} ativos</span></div></div>
@@ -195,7 +198,7 @@ function render(){
  // medições recentes de todos os ativos
  const todas=M.A.flatMap(a=>a.medicoes.filter(m=>m.d).map(m=>({...m,a0:a}))).filter(x=>vis.includes(x.a0)).sort((x,y)=>y.d<x.d?-1:y.d>x.d?1:0).slice(0,15);
  if(todas.length)h+=`<div class="sec"><span>MEDIÇÕES RECENTES</span><i></i></div><div class="box"><div class="tw"><table><thead><tr><th>Data</th><th>Ativo</th><th class="n">Área (m²)</th></tr></thead><tbody>${todas.map(x=>`<tr class="clk" data-k="${esc(x.a0.chave)}"><td>${fd(x.d)} <span style="color:var(--faint)">${dsem(x.d)}</span></td><td>${esc(x.a0.nome)} <span style="color:var(--faint);font-size:12px">${esc(x.a0.grupo)}</span></td><td class="n"><b>${nf(x.a)}</b></td></tr>`).join('')}</tbody></table></div></div>`;
- h+=`<div class="rod">Valores em m² · Percentual geral limitado a 100% por ativo · Dias úteis contados a partir de hoje (${fd(M.hoje)}), de segunda a sexta${+C.desc?`, menos ${+C.desc} descontado${+C.desc>1?'s':''}`:''}<br>Página somente para visualização · Fonte: ${esc(R.arquivo||'planilha de metragem diária')}</div>`;
+ h+=`<div class="rod">Valores em m² · Percentual geral limitado a 100% por ativo · Dias úteis contados a partir de hoje (${fd(M.hoje)}), de segunda a sexta${+C.desc?`, menos ${+C.desc} descontado${+C.desc>1?'s':''}`:''}<br>Página somente para visualização · Fonte: ${esc(R.arquivo||'planilha de metragem diária')}${R.fonteDash?' (dados dos Ativos prioritários do dashboard)':''}</div>`;
  $('#main').innerHTML=h}
 
 const cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -211,7 +214,7 @@ function grafico(a){ // barras = área do dia; linha = acumulado; tracejado = es
  vals.forEach((v,i)=>{const y0=yB(v);s+=`<rect x="${x(i)-bw/2}" y="${y0}" width="${bw}" height="${T+ih-y0}" rx="4" fill="${cBar}"><title>${fdy(dias[i])}: ${nf(v)} m²</title></rect>`;if(n<=12)s+=`<text x="${x(i)}" y="${y0-4}" font-size="11.5" fill="${cInk}" text-anchor="middle" font-weight="700">${nf(v,0)}</text>`});
  s+=`<polyline fill="none" stroke="${cLin}" stroke-width="2.5" points="${ac.map((v,i)=>x(i)+','+yA(v)).join(' ')}"/>`+ac.map((v,i)=>`<circle cx="${x(i)}" cy="${yA(v)}" r="3.5" fill="${cLin}"><title>Acumulado em ${fdy(dias[i])}: ${nf(v)} m²</title></circle>`).join('');
  const passo=Math.ceil(n/7);dias.forEach((d,i)=>{if(i%passo===0||i===n-1)s+=`<text x="${x(i)}" y="${H-12}" font-size="12" fill="${cTx}" text-anchor="middle">${fd(d)}</text>`});
- return s+'</svg><div class="leg"><span><i style="background:${cBar}"></i>Área do dia (eixo esq.)</span><span><i style="background:${cLin}"></i>Acumulado (eixo dir.)</span><span><i style="background:${cEsc}"></i>Escopo</span></div>'}
+ return s+`</svg><div class="leg"><span><i style="background:${cBar}"></i>Barras: área do dia (escala à esquerda)</span><span><i style="background:${cLin};height:4px;border-radius:2px;vertical-align:3px"></i>Linha: total acumulado (escala à direita)</span><span><i style="background:repeating-linear-gradient(90deg,${cEsc} 0 4px,transparent 4px 7px);height:3px;vertical-align:4px"></i>Tracejado: escopo</span></div>`}
 
 function abrir(k){const a=M.A.find(x=>x.chave===k);if(!a)return;
  const dias=Object.keys(a.porDia).sort((x,y)=>x==='(sem data)'?1:y==='(sem data)'?-1:x<y?-1:1);let acc=0;
@@ -244,10 +247,24 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#zoom').hidden)$('#zo
 async function doAparelho(){ // sem report.json publicado: usa o que foi carregado no app neste aparelho
  return new Promise(res=>{try{const r=indexedDB.open('report-check',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
   r.onsuccess=()=>{const db=r.result,t=db.transaction('kv'),st=t.objectStore('kv'),o={};let p=4;['dados','fotos','ajustes','cfg'].forEach(k=>{const q=st.get(k);q.onsuccess=()=>{o[k]=q.result;if(!--p)res(o.dados?{...o.dados,fotos:o.fotos||{},ajustes:o.ajustes||{},cfg:o.cfg||{},gerado:o.dados.em,local:true}:null)};q.onerror=()=>{if(!--p)res(null)}})};r.onerror=()=>res(null)}catch(e){res(null)}})}
+async function getJSON(u){try{const r=await fetch(u,{cache:'no-cache'});if(r.ok)return {j:await r.json(),lm:r.headers.get('Last-Modified')}}catch(e){}return null}
 (async function init(){
- try{const r=await fetch('report.json',{cache:'no-cache'});if(r.ok)R=await r.json()}catch(e){}
+ // Metragens e datas: ativos_prioritarios.json do dashboard (atualizado pela página "Report (Ativos prioritários)").
+ // Fotos, nomes, ajustes e prazo: report.json publicado pelo app Report de Check.
+ const [rj,ap]=await Promise.all([getJSON('report.json'),getJSON('../ativos_prioritarios.json')]);
+ R=rj?rj.j:null;
+ if(ap&&ap.j&&Array.isArray(ap.j.ativos)&&ap.j.ativos.length){
+  const ativos=ap.j.ativos.filter(a=>a&&a.nome).map(a=>({chave:norm(a.nome),full:String(a.nome).trim(),escopo:+a.escopo||0,
+   medicoes:(a.medicoes||[]).filter(m=>m&&isFinite(+m.a)).map(m=>({d:m.d||null,a:+m.a})),suspeitos:0}));
+  const lm=[ap.lm,rj&&rj.lm].filter(Boolean).map(x=>new Date(x)).filter(d=>!isNaN(d)).sort((a,b)=>b-a)[0];
+  // usa as metragens do arquivo mais atual: a data de medição mais recente; empate = mais lançamentos; empate total = dashboard
+  const ref=A=>{const ds=A.flatMap(x=>x.medicoes.map(m=>m.d)).filter(Boolean).sort();return [ds[ds.length-1]||'',A.reduce((n,x)=>n+x.medicoes.length,0)]};
+  const [dD,nD]=ref(ativos),[dR,nR]=R&&R.ativos?ref(R.ativos):['',-1];
+  const usaDash=dD>dR||(dD===dR&&nD>=nR);
+  R=Object.assign({fotos:{},ajustes:{},cfg:{}},R||{},usaDash?{ativos,arquivo:ap.j.fonte||(R&&R.arquivo),fonteDash:true}:{fonteDash:false},{atualizado:lm?lm.toISOString():null});
+ }
  if(!R)R=await doAparelho();
- if(!R||!R.ativos||!R.ativos.length){$('#sub').textContent='Nenhum dado publicado';$('#main').innerHTML='<div class="vazio" style="margin-top:-40px;background:#fff;border-radius:18px">Ainda não há dados para mostrar.<br>No app <b>Report de Check</b>, toque em <b>Publicar visualização</b> e envie o arquivo <b>report.json</b> para a pasta <b>report</b> do site do dashboard.</div>';return}
+ if(!R||!R.ativos||!R.ativos.length){$('#sub').textContent='Nenhum dado publicado';$('#main').innerHTML='<div class="vazio" style="margin-top:-40px;background:var(--card);border-radius:8px">Ainda não há dados para mostrar.<br>Atualize os <b>Ativos prioritários</b> no dashboard ou publique o <b>report.json</b> na pasta <b>report</b>.</div>';return}
  M=modelo(R);render();
  const h=decodeURIComponent(location.hash.slice(1));if(h&&M.A.some(a=>a.chave===h))abrir(h)})();
 const bT=$('#tema');function setTema(m){document.documentElement.dataset.theme=m;bT.textContent=m==='dark'?'☾':'☀';bT.title=m==='dark'?'Ativar tema claro':'Ativar tema escuro'}
