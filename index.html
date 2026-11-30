@@ -1199,6 +1199,23 @@ if('serviceWorker' in navigator){
 }
 </script>
 
+ <style>
+.btn-report{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 11px;border:1px solid var(--teal);border-radius:999px;background:var(--card);color:var(--teal);font:600 12px var(--font,'Barlow',sans-serif);letter-spacing:.03em;text-transform:none;text-decoration:none;vertical-align:middle;white-space:nowrap;cursor:pointer}
+.btn-report:hover{background:var(--teal);color:#fff}
+</style>
+<script>
+(function(){
+ const URL_REPORT='report/'; // pasta da visualização no mesmo site
+ function poeBotao(){
+  document.querySelectorAll('#main section.card h3').forEach(h=>{
+   if(!/^\s*Curva S/i.test(h.textContent)||h.querySelector('.btn-report'))return;
+   const a=document.createElement('a');a.className='btn-report';a.href=URL_REPORT;a.target='_blank';a.rel='noopener';
+   a.title='Abrir a visualização do report dos ativos prioritários';a.textContent='Ver report ↗';h.appendChild(a)})}
+ const main=document.getElementById('main');
+ if(main){new MutationObserver(poeBotao).observe(main,{childList:true,subtree:true});poeBotao()}
+})();
+</script>
+
 
 </body>
 </html>
