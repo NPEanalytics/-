@@ -1,6 +1,6 @@
 // Service worker da visualização do Report (pasta report/ do Dashboard NPE)
-// Página e report.json: rede primeiro (sempre a versão publicada), com cópia para abrir offline.
-const VERSAO = 'report-visualizacao-v1';
+// Página, report.json e ativos_prioritarios.json: rede primeiro (sempre a versão publicada), com cópia para abrir offline.
+const VERSAO = 'report-visualizacao-v2';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', '../imagens/npelogob.png', '../imagens/valelogob.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => Promise.all(ARQUIVOS.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
   const local = url.origin === location.origin;
-  if (local && (req.mode === 'navigate' || url.pathname.endsWith('/report.json'))) {
+  if (local && (req.mode === 'navigate' || url.pathname.endsWith('/report.json') || url.pathname.endsWith('/ativos_prioritarios.json'))) {
     e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
       if (r.ok) { const c = r.clone(); caches.open(VERSAO).then(x => x.put(req, c)); }
       return r;
