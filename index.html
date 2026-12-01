@@ -694,8 +694,10 @@ function csCard(){
   ${PRI?`<div class="dd csatdd"><label>Ativos prioritários</label><button type="button" data-csatdd="1" aria-haspopup="true">${esc(selAt.length?selNome:'Nenhum (Desvio Meta)')}</button><div class="pn" ${CS.openAt?'':'hidden'} data-csatpn="1"><button class="clr" type="button" data-csatclr="1">Nenhum (usar Desvio Meta)</button><button class="clr" type="button" data-csatall="1">Selecionar todos</button>${atPn}</div></div>`:''}
  </div>`;
  // ativos prioritários: escopo total e realizado (informativo)
+ // Report Diário no último dia disponível: medições dos ativos lançadas depois dele (inclusive com 0 m²) também contam
+ const ultExec=M.exec.reduce((m,r)=>r.d&&r.d>m?r.d:m,''),noUltimo=!DAY||DAY===ultExec;
  let pri='';
- if(PRI){const A=selAt.length?selAt:PRI.ativos,eT=sum(A,a=>a.escopo),rT=sum(A.flatMap(a=>a.medicoes).filter(m=>m.d&&(!DAY||m.d<=DAY)),m=>m.a);
+ if(PRI){const A=selAt.length?selAt:PRI.ativos,eT=sum(A,a=>a.escopo),rT=sum(A.flatMap(a=>a.medicoes).filter(m=>m.d&&(noUltimo||m.d<=DAY)),m=>m.a);
   pri=`<span>Ativos prioritários${selAt.length?' ('+esc(selNome)+')':''}: escopo total <b>${nf(eT)} m²</b> · realizado <b>${nf(rT)} m²</b> (${nf(eT?rT/eT*100:null,1)}%) · pendente <b>${nf(Math.max(0,eT-rT))} m²</b></span>`}
  else if(!PRI_LOADING)pri=`<span>Arquivo ${ARQ_PRI} não encontrado.</span>`;
  // acumulados pré-calculados (busca binária) para não pesar com períodos longos
@@ -704,7 +706,12 @@ function csCard(){
  const realAte=d=>{const k=ub(rd,d);return k?rc[k-1]:0};               // realizado acumulado até o dia (desde o início do ano)
  // Desvio Meta no início: o que falta da meta (ou escopo) para fechar, descontando o já realizado antes do início
  const antes=CS.ini?realAte(addD(CS.ini,-1)):0,falta=Math.max(0,meta-antes);
- const ref0=DAY&&DAY<CS.fim?DAY:CS.fim,desvAtual=realAte(ref0)-meta;
+ // Ativos prioritários: o marcador do Realizado segue até a última data medida (mesmo com 0 m²), mantendo o acumulado
+ let ref0=DAY&&DAY<CS.fim?DAY:CS.fim;
+ // vale com ou sem ativos selecionados: considera a última data lançada no Report Diário e na planilha de ativos prioritários
+ if(noUltimo){const lanc=[...acaRows.map(r=>r.d),...(PRI?(grpOn?selAt:PRI.ativos).flatMap(a=>a.medicoes.map(m=>m.d)):[])].filter(d=>d&&d<=CS.fim).sort().pop();
+  if(lanc&&lanc>ref0)ref0=lanc}
+ const desvAtual=realAte(ref0)-meta;
  const totLin=`<span>${nomeBase} <b>${nf(meta)} m²</b> · realizado até ${fd(ref0)} <b>${nf(realAte(ref0))} m²</b> · desvio meta atual <b class="${desvAtual<0?'neg':''}">${nf(desvAtual)} m²</b></span>`;
  if(!N||!meta||!falta)return card('c7 cs-card',tit,ctl+`<div class="empty">${!meta?(grpOn?'Sem escopo nos ativos selecionados.':'Sem meta acumulada para o ano.'):!falta?'Meta já atingida antes da data de início: não há desvio a recuperar.':'Nenhum dia selecionado no intervalo.'}</div><div class="cs-res">${totLin}${pri}</div>`);
  const base=falta/N,corte=ref0;
@@ -715,7 +722,7 @@ function csCard(){
  const prevAte=d=>ub(uteis,d)*base;                                     // previsto acumulado sobre o desvio (m²)
  const efAte=d=>Math.min(falta,ub(uteis,d)*capDia);                     // projeção pelo efetivo (m²), limitada à falta
  const uSet=new Set(uteis);
- const xs=uniq([...uteis,...acaRows.map(r=>r.d).filter(d=>d>=CS.ini&&d<=CS.fim)]).sort();
+ const xs=uniq([...uteis,...acaRows.map(r=>r.d),corte].filter(d=>d>=CS.ini&&d<=CS.fim)).sort();
  const ultR=acaRows.map(r=>r.d).filter(d=>d<=corte).sort().pop();
  const info=xs.map(d=>{const prev=prevAte(d),ant=feitoAte(addD(d,-1)),hojeR=feitoAte(d)-ant,util=uSet.has(d);
   return{d,prev,real:d<=corte?Math.max(0,feitoAte(d)):null,metaDia:util?Math.max(0,prev-ant):null,hojeR}});
