@@ -590,11 +590,15 @@ function pgGeral(){
  const ca=corrAllowed(),meta=metaDe(months,ca);
  const efR=M.ef.filter(r=>pass(r,{per:1,geo:1})),efAvg=efR.length?sum(efR,r=>r.n)/efR.length:null,dias=new Set(E.map(r=>r.d)).size;
  const destino=efAvg==null?0:efAvg*META_PESSOA*dias; // [Destino] = [Efetivo] × [Meta m² Pessoa] × [Dias de Execução]
- const pDia=efAvg&&dias?aca/(efAvg*dias):null,pTot=dias?aca/(EFETIVO_HIST*dias):null; // Produtividade Diária e Produtividade Histograma (rotulada "Total")
+ const efDiaM={};efR.forEach(r=>{efDiaM[r.d]=(efDiaM[r.d]||0)+r.n}); // efetivo do dia = soma Norte + Sul (conforme filtros)
+ const acaDiaM={};E.forEach(r=>{if(r.etapa==='Acabamento')acaDiaM[r.d]=(acaDiaM[r.d]||0)+r.area});
+ const diaRef=Object.keys(acaDiaM).filter(d=>acaDiaM[d]>0).sort().pop()||null; // último dia lançado (ou último dos dias selecionados)
+ const pDia=diaRef&&efDiaM[diaRef]>0?acaDiaM[diaRef]/efDiaM[diaRef]:null; // Produtividade Diária = área do dia ÷ efetivo do dia
+ const efTot=sum(efR,r=>r.n),pTot=efTot>0?aca/efTot:null; // Produtividade Total = área total do período ÷ soma do efetivo do período
  let h='';
  h+=card('c4','Produção (m²)',`<div class="kpis">${kpi(jat,'Área Jateamento')}${kpi(aca,'Área Acabamento')}${kpi(meta,'Meta Acumulada')}</div>`);
  h+=card('c5','Aderência à meta',`<div class="kpis"><div class="kpi"><b>${nf(meta?aca/meta*100:null)}%</b><span>Progresso</span></div>${kpi(aca-meta,'Desvio Meta',1)}${kpi(aca-destino,'Desvio Destino',1)}</div>`);
- h+=card('c3','Produtividade (m²/efetivo)',`<div class="kpis">${kpi(pDia,'Produtividade Diária')}${kpi(pTot,'Produtividade Total')}</div>`);
+ h+=card('c3','Produtividade (m²/efetivo)',`<div class="kpis">${kpi(pDia,'Produtividade Diária'+(diaRef?' ('+fd(diaRef).slice(0,5)+')':''))}${kpi(pTot,'Produtividade Total')}</div>`);
  h+=card('c4','Acabamento | Meta acumulada',ch(250,{fit:c=>{const W=c.getWidth(),H=c.getHeight(),r=Math.min(W,H)*.46,w=Math.max(10,Math.min(22,r*.2)),hole=2*(r-w),t=nf(+aca.toFixed(2)),fs=Math.max(14,Math.min(30,hole/(t.length*.5)));c.setOption({series:[{progress:{width:w},axisLine:{lineStyle:{width:w}},axisLabel:{distance:-(w+12),fontSize:Math.max(10,Math.min(12,r/8))}},{},{detail:{fontSize:fs}}]})},series:[
   {type:'gauge',z:2,min:0,max:Math.max(meta,aca,destino,1),startAngle:200,endAngle:-20,radius:'92%',center:['50%','62%'],progress:{show:true,width:22,itemStyle:{color:C.teal}},axisLine:{lineStyle:{width:22,color:[[1,C.track]]}},pointer:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{color:C.muted,distance:-34,formatter:v=>v===0||v>=Math.max(meta,aca,destino,1)-1?nf(v,0):''},detail:{show:false},data:[{value:+aca.toFixed(2)}]},
   {type:'gauge',z:3,min:0,max:Math.max(meta,aca,destino,1),startAngle:200,endAngle:-20,radius:'92%',center:['50%','62%'],axisLine:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{show:false},pointer:{show:true,length:'96%',width:4,offsetCenter:[0,0],itemStyle:{color:C.amber}},anchor:{show:false},detail:{show:false},data:[{value:+destino.toFixed(2)}]},
