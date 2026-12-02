@@ -1185,10 +1185,10 @@ $('#upPri').onclick=()=>{if(autorizarEdicao())filePri.click()};
 filePri.onchange=async e=>{const f=e.target.files[0];if(!f)return;
  try{const at=parsePri(XLSX.read(await f.arrayBuffer(),{type:'array'}));
   if(!at.length){toast('Planilha não carregada: nenhuma aba com “ESCOPO TOTAL PREVISTO” foi encontrada.');return}
-  PRI={fonte:f.name,ativos:at};PRI_SRC='preview';$('#expPri').hidden=false;draw();$('#reset').hidden=false;
+  PRI={fonte:f.name,gerado:new Date().toISOString(),ativos:at};PRI_SRC='preview';$('#expPri').hidden=false;draw();$('#reset').hidden=false;
   toast('Planilha '+f.name+' carregada só neste navegador. Para publicar, clique em Exportar ativos_prioritarios.json.')}
  catch(err){toast('Não foi possível ler o arquivo: '+err.message)}finally{e.target.value=''}};
-$('#expPri').onclick=()=>{if(!autorizarEdicao())return;try{const b=new Blob([JSON.stringify(PRI)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=ARQ_PRI;document.body.appendChild(a);a.click();a.remove();toast(ARQ_PRI+' gerado. Suba esse arquivo no GitHub (ao lado do index.html) para atualizar o site.')}catch(err){toast('Não foi possível gerar o arquivo: '+err.message)}};
+$('#expPri').onclick=()=>{if(!autorizarEdicao())return;try{const b=new Blob([JSON.stringify(Object.assign({},PRI,{gerado:new Date().toISOString()}))],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=ARQ_PRI;document.body.appendChild(a);a.click();a.remove();toast(ARQ_PRI+' gerado. Suba esse arquivo no GitHub (ao lado do index.html) para atualizar o site.')}catch(err){toast('Não foi possível gerar o arquivo: '+err.message)}};
 // Alterna entre o tema verde claro e o modo escuro.
 const bgToggle=$('#bgToggle');
 function setTheme(mode){
