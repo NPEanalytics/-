@@ -56,6 +56,8 @@ header{background:var(--head);color:var(--head-ink)}
 .pn .md{padding-left:22px}
 .pn .md[hidden]{display:none}
 .pn .gh{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 6px 2px}
+.pn .acts{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:2px}
+.pn .acts .clr{width:auto;flex:1;white-space:nowrap}
 .pn .clr{width:100%;border:0;background:none;color:var(--teal);font:inherit;text-align:left;padding:4px 6px;cursor:pointer;font-weight:600}
 .btn{background:transparent;color:var(--head-ink);border:1px solid rgba(255,255,255,.55);border-radius:4px;padding:6px 12px;font:inherit;cursor:pointer;font-weight:500}
 .btn:hover{background:rgba(255,255,255,.14)}
@@ -515,12 +517,17 @@ const PAGES=[
  {id:'carteira',name:'Carteira',f:{per:1,geo:1,ativo:1,plano:1},fn:pgCart}];
 const OPENM=new Set(); // meses expandidos no filtro de período
 function ddHTML(id,label,items,on){
- const sel=items.filter(i=>i.set.has(i.v)),txt=!sel.length?'Todos':sel.length===1?sel[0].label:sel.length+' selecionados';
- let h=`<div class="dd${on?'':' off'}" ${on?'':'title="Este filtro não se aplica a esta página"'}><label>${label}</label><button type="button" data-dd="${id}" aria-haspopup="true">${esc(txt)}</button><div class="pn" hidden data-pn="${id}"><button class="clr" type="button" data-clr="${id}">Limpar seleção</button>`;
- if(id==='per'){ // Período: um item por mês (recolhido); os dias só aparecem ao clicar no mês
+ const sel=items.filter(i=>i.set.has(i.v));let txt;
+ if(id==='per'){ // resumo do período: meses inteiros + dias soltos
+  const nM=sel.filter(i=>i.v.startsWith('M:')).length,nD=sel.length-nM,tM=items.filter(i=>i.v.startsWith('M:')).length;
+  txt=!sel.length?'Todos':nM===tM&&!nD?'Todos os meses':sel.length===1?(nM?sel[0].g:sel[0].label):[nM?nM+(nM>1?' meses':' mês'):'',nD?nD+(nD>1?' dias':' dia'):''].filter(Boolean).join(' + ')}
+ else txt=!sel.length?'Todos':sel.length===items.length&&items.length>1?'Todos selecionados':sel.length===1?sel[0].label:sel.length+' selecionados';
+ let h=`<div class="dd${on?'':' off'}" ${on?'':'title="Este filtro não se aplica a esta página"'}><label>${label}</label><button type="button" data-dd="${id}" aria-haspopup="true">${esc(txt)}</button><div class="pn" hidden data-pn="${id}"><div class="acts"><button class="clr" type="button" data-all="${id}">Selecionar todos</button><button class="clr" type="button" data-clr="${id}">Limpar seleção</button></div>`;
+ if(id==='per'){ // Período: um item por mês (recolhido); marcar o mês marca todos os dias dele
   const gs=[];items.forEach((i,k)=>{let x=gs[gs.length-1];if(!x||x.g!==i.g){x={g:i.g,head:null,days:[]};gs.push(x)}if(i.v.startsWith('M:'))x.head={i,k};else x.days.push({i,k})});
-  gs.forEach(x=>{const open=OPENM.has(x.g),n=x.days.filter(d=>d.i.set.has(d.i.v)).length;
-   h+=`<div class="mh">${x.head?`<input type="checkbox" data-id="${id}" data-k="${x.head.k}" title="Selecionar o mês inteiro" aria-label="Mês inteiro ${esc(x.g)}" ${x.head.i.set.has(x.head.i.v)?'checked':''}>`:''}<button type="button" class="mt" data-mtog="${esc(x.g)}" aria-expanded="${open}"><span class="car">▶</span>${esc(x.g)}${n?`<span class="cnt">${n} dia${n>1?'s':''}</span>`:''}</button></div><div class="md"${open?'':' hidden'}>${x.days.map(d=>`<label><input type="checkbox" data-id="${id}" data-k="${d.k}" ${d.i.set.has(d.i.v)?'checked':''}>${esc(d.i.label)}</label>`).join('')}</div>`})
+  gs.forEach(x=>{const open=OPENM.has(x.g),mes=!!(x.head&&x.head.i.set.has(x.head.i.v)),n=x.days.filter(d=>d.i.set.has(d.i.v)).length,tudo=mes||(x.days.length>0&&n===x.days.length),parte=!tudo&&n>0;
+   const cnt=mes?'mês inteiro':n?n+' de '+x.days.length+' dia'+(x.days.length>1?'s':''):'';
+   h+=`<div class="mh">${x.head?`<input type="checkbox" data-id="${id}" data-k="${x.head.k}" title="Selecionar o mês inteiro" aria-label="Mês inteiro ${esc(x.g)}" ${tudo?'checked':''} ${parte?'data-ind="1"':''}>`:''}<button type="button" class="mt" data-mtog="${esc(x.g)}" aria-expanded="${open}"><span class="car">▶</span>${esc(x.g)}${cnt?`<span class="cnt">${cnt}</span>`:''}</button></div><div class="md"${open?'':' hidden'}>${x.days.map(d=>`<label><input type="checkbox" data-id="${id}" data-k="${d.k}" ${mes||d.i.set.has(d.i.v)?'checked':''}>${esc(d.i.label)}</label>`).join('')}</div>`})
  }else{
  let g=null;items.forEach((i,k)=>{if(i.g&&i.g!==g){g=i.g;h+=`<div class="gh">${esc(g)}</div>`}h+=`<label><input type="checkbox" data-id="${id}" data-k="${k}" ${i.set.has(i.v)?'checked':''}>${esc(i.label)}</label>`});
  }
@@ -537,15 +544,26 @@ function renderFilters(){
  DD.ativo=M.ativos.map(a=>({v:a,label:a,set:F.ativo}));
  DD.prio=M.prios.map(a=>({v:a,label:a,set:F.prio}));
  DD.plano=['TRUE','FALSE','(Em branco)'].map(a=>({v:a,label:a,set:F.plano}));
- $('#filters').innerHTML=page.f?ddHTML('per','Período Medição',DD.per,p.per)+ddHTML('geo','Corredor, Site',DD.geo,p.geo)+ddHTML('ativo','Ativo',DD.ativo,p.ativo)+ddHTML('plano','Plano Diretor',DD.plano,p.plano)+ddHTML('prio','Prioridade',DD.prio,p.plano):''}
+ $('#filters').innerHTML=page.f?ddHTML('per','Período Medição',DD.per,p.per)+ddHTML('geo','Corredor, Site',DD.geo,p.geo)+ddHTML('ativo','Ativo',DD.ativo,p.ativo)+ddHTML('plano','Plano Diretor',DD.plano,p.plano)+ddHTML('prio','Prioridade',DD.prio,p.plano):'';
+ $('#filters').querySelectorAll('[data-ind]').forEach(x=>x.indeterminate=true)}
 $('#filters').addEventListener('click',e=>{
  const mt=e.target.closest('[data-mtog]');
  if(mt){const k=mt.dataset.mtog,md=mt.parentNode.nextElementSibling;OPENM.has(k)?OPENM.delete(k):OPENM.add(k);md.hidden=!OPENM.has(k);mt.setAttribute('aria-expanded',String(OPENM.has(k)));return}
  const b=e.target.closest('[data-dd]');
  if(b){const pn=b.nextElementSibling,was=pn.hidden;document.querySelectorAll('.pn').forEach(x=>x.hidden=true);pn.hidden=!was;return}
  const c=e.target.closest('[data-clr]');
- if(c){const id=c.dataset.clr;DD[id].forEach(i=>i.set.clear());refresh(id);return}});
-$('#filters').addEventListener('change',e=>{const t=e.target;if(!t.dataset.id)return;const i=DD[t.dataset.id][+t.dataset.k];t.checked?i.set.add(i.v):i.set.delete(i.v);refresh(t.dataset.id)});
+ if(c){const id=c.dataset.clr;DD[id].forEach(i=>i.set.clear());refresh(id);return}
+ const a=e.target.closest('[data-all]');
+ if(a){const id=a.dataset.all;if(id==='per'){F.per.clear();M.months.forEach(m=>F.per.add('M:'+m))}else DD[id].forEach(i=>i.set.add(i.v));refresh(id);return}});
+// Período: mês e dias andam juntos (mês marcado = todos os dias marcados; desmarcar um dia tira só ele; todos os dias marcados = mês inteiro)
+function perToggle(i,on){
+ const m=i.v.startsWith('M:')?i.v.slice(2):mm(i.v.slice(2)),mk='M:'+m;
+ const dias=DD.per.filter(x=>x.v.startsWith('D:')&&mm(x.v.slice(2))===m).map(x=>x.v);
+ if(i.v===mk){dias.forEach(v=>F.per.delete(v));on?F.per.add(mk):F.per.delete(mk);return}
+ if(F.per.has(mk)){F.per.delete(mk);dias.forEach(v=>F.per.add(v))}
+ on?F.per.add(i.v):F.per.delete(i.v);
+ if(dias.length&&dias.every(v=>F.per.has(v))){dias.forEach(v=>F.per.delete(v));F.per.add(mk)}}
+$('#filters').addEventListener('change',e=>{const t=e.target;if(!t.dataset.id)return;const i=DD[t.dataset.id][+t.dataset.k];if(t.dataset.id==='per')perToggle(i,t.checked);else t.checked?i.set.add(i.v):i.set.delete(i.v);refresh(t.dataset.id)});
 document.addEventListener('click',e=>{if(!e.target.closest('.dd'))document.querySelectorAll('.pn').forEach(x=>x.hidden=true)});
 function refresh(keep){const open=keep,old=open&&document.querySelector(`[data-pn="${open}"]`),st=old?old.scrollTop:0;draw();if(open){const pn=document.querySelector(`[data-pn="${open}"]`);if(pn){pn.hidden=false;pn.scrollTop=st}}}
 
@@ -691,7 +709,7 @@ function csCard(){
  const ctl=`<div class="cs-ctl">
   <label>Início<input type="date" id="csIni" value="${CS.ini}"></label>
   <label>Data limite<input type="date" id="csFim" value="${CS.fim}"></label>
-  <div class="dd csdd"><label>Dias considerados</label><button type="button" data-csdd="1" aria-haspopup="true">${ddTxt}</button><div class="pn" ${CS.open?'':'hidden'} data-cspn="1"><button class="clr" type="button" data-csreset="1">Padrão (segunda a sexta)</button>${pn}</div></div>
+  <div class="dd csdd"><label>Dias considerados</label><button type="button" data-csdd="1" aria-haspopup="true">${ddTxt}</button><div class="pn" ${CS.open?'':'hidden'} data-cspn="1"><div class="acts"><button class="clr" type="button" data-csall="1">Selecionar todos</button><button class="clr" type="button" data-csnone="1">Limpar</button></div><button class="clr" type="button" data-csreset="1">Padrão (segunda a sexta)</button>${pn}</div></div>
   <label title="Pessoas no turno do dia">Efetivo dia<input type="number" id="csEfD" min="0" max="500" step="1" value="${CS.efD}" style="width:64px"></label>
   <label title="Pessoas no turno da noite">Efetivo noite<input type="number" id="csEfN" min="0" max="500" step="1" value="${CS.efN}" style="width:64px"></label>
   <label title="Produtividade esperada por pessoa em um dia útil">m²/pessoa/dia<input type="number" id="csProd" min="0" max="1000" step="0.1" value="${CS.prod}" style="width:70px"></label>
@@ -773,6 +791,7 @@ $('#main').addEventListener('click',e=>{
  if(ba){const pn=ba.nextElementSibling;pn.hidden=!pn.hidden;CS.openAt=!pn.hidden;return}
  if(e.target.closest('[data-csatclr]')){CS.ats.clear();draw();csReabreAt(0);return}
  if(e.target.closest('[data-csatall]')){PRI.ativos.forEach(a=>CS.ats.add(a.aba));draw();csReabreAt(0);return}
+ if(e.target.closest('[data-csall]')||e.target.closest('[data-csnone]')){const st=document.querySelector('[data-cspn]').scrollTop,on=!!e.target.closest('[data-csall]');CS.ov={};csDias().forEach(x=>{const def=x.w>=1&&x.w<=5;if(on!==def)CS.ov[x.d]=on});draw();csReabre(st);return}
  if(e.target.closest('[data-csreset]')){const st=document.querySelector('[data-cspn]').scrollTop;CS.ov={};draw();csReabre(st)}});
 $('#main').addEventListener('change',e=>{const t=e.target;
  if(t.dataset.csd){const st=document.querySelector('[data-cspn]').scrollTop,w=dow(t.dataset.csd),def=w>=1&&w<=5;if(t.checked===def)delete CS.ov[t.dataset.csd];else CS.ov[t.dataset.csd]=t.checked;draw();csReabre(st);return}
