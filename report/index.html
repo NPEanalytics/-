@@ -154,7 +154,7 @@ function modelo(R){
   const ultA=ult?sum(x.medicoes.filter(m=>m.d===ult).map(m=>m.a)):(x.medicoes.length?x.medicoes[x.medicoes.length-1].a:null);
   const porDia={};x.medicoes.forEach(m=>{const k=m.d||'(sem data)';porDia[k]=(porDia[k]||0)+m.a});
   return {chave:x.chave,grupo,nome:(aj.nome||'').trim()||nomeP,escopo:x.escopo,real,ult,ultA,fin,faltaFin,p,medicoes:x.medicoes,porDia,
-   feito:fin?x.escopo:Math.min(real,x.escopo),st:fin?(faltaFin>0?'fin':'ok'):p>=100?'ok':p>0?'and':'agu',foto:(R.fotos||{})[x.chave]||null}});
+   feito:fin?x.escopo:Math.min(real,x.escopo),st:fin?(faltaFin>0?'fin':'ok'):(p>=100||(x.escopo>0&&real>=x.escopo-0.005))?'ok':p>0?'and':'agu',foto:(R.fotos||{})[x.chave]||null}});
  const ordem=[];A.forEach(a=>{if(!ordem.includes(a.grupo))ordem.push(a.grupo)});
  const grupos=ordem.map(g=>({nome:g,itens:A.filter(a=>a.grupo===g).sort((a,b)=>b.p-a.p)}));let n=0;grupos.forEach(g=>g.itens.forEach(a=>a.n=++n));
  const esc=sum(A.map(a=>a.escopo)),feito=sum(A.map(a=>a.feito)),pend=sum(A.map(a=>a.escopo-a.feito));
@@ -169,7 +169,7 @@ function linhas(a){const r=[['Escopo',nf(a.escopo),''],['Realizado',nf(a.real),'
  if(a.fin)r.push(['Falta finalizar',nf(a.faltaFin,0)+'%','am']);
  else{const f=a.escopo-a.real;r.push(f>0.005?['Falta',nf(f),'neg']:f<-0.005?['Acima','+'+nf(-f),'pos']:['Falta','0,00','pos'])}
  r.push(['Último avanço',a.ultA!=null?nf(a.ultA)+(a.ult?' · '+fd(a.ult):''):'—','az']);return r}
-const pctTxt=a=>(a.fin?nf(a.p,0):nf(a.p,1))+'%';
+const pctTxt=a=>(a.fin?nf(a.p,0):a.st==='ok'?nf(Math.max(100,a.p),1):nf(Math.min(99.9,Math.floor(a.p*10)/10),1))+'%';
 const fotoDiv=(a,cls='ft')=>a.foto?`<div class="${cls}" style="background-image:url('${a.foto}')" role="img" aria-label="Foto de ${esc(a.nome)}"></div>`:`<div class="${cls}">Sem foto</div>`;
 
 function render(){
@@ -257,10 +257,13 @@ async function getJSON(u){try{const r=await fetch(u,{cache:'no-cache'});if(r.ok)
   const ativos=ap.j.ativos.filter(a=>a&&a.nome).map(a=>({chave:norm(a.nome),full:String(a.nome).trim(),escopo:+a.escopo||0,
    medicoes:(a.medicoes||[]).filter(m=>m&&isFinite(+m.a)).map(m=>({d:m.d||null,a:+m.a})),suspeitos:0}));
   const lm=[ap.lm,rj&&rj.lm].filter(Boolean).map(x=>new Date(x)).filter(d=>!isNaN(d)).sort((a,b)=>b-a)[0];
-  // usa as metragens do arquivo mais atual: a data de medição mais recente; empate = mais lançamentos; empate total = dashboard
-  const ref=A=>{const ds=A.flatMap(x=>x.medicoes.map(m=>m.d)).filter(Boolean).sort();return [ds[ds.length-1]||'',A.reduce((n,x)=>n+x.medicoes.length,0)]};
-  const [dD,nD]=ref(ativos),[dR,nR]=R&&R.ativos?ref(R.ativos):['',-1];
-  const usaDash=dD>dR||(dD===dR&&nD>=nR);
+  // usa as metragens do arquivo gerado por último (campo "gerado"; sem ele, a data de publicação no site).
+  // Assim, corrigir a planilha e publicar só um dos dois arquivos já muda a página.
+  const quando=(j,lm)=>{const t=new Date((j&&j.gerado)||lm||0).getTime();return isNaN(t)?0:t};
+  const tD=quando(ap.j,ap.lm),tR=R&&R.ativos?quando(R,rj.lm):-1;
+  let usaDash=tD>=tR;
+  if(!tD&&tR<=0){const ref=A=>{const ds=A.flatMap(x=>x.medicoes.map(m=>m.d)).filter(Boolean).sort();return [ds[ds.length-1]||'',A.reduce((n,x)=>n+x.medicoes.length,0)]};
+   const [dD,nD]=ref(ativos),[dR,nR]=R&&R.ativos?ref(R.ativos):['',-1];usaDash=dD>dR||(dD===dR&&nD>=nR)}
   R=Object.assign({fotos:{},ajustes:{},cfg:{}},R||{},usaDash?{ativos,arquivo:ap.j.fonte||(R&&R.arquivo),fonteDash:true}:{fonteDash:false},{atualizado:lm?lm.toISOString():null});
  }
  if(!R)R=await doAparelho();
