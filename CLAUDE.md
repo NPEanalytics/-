@@ -19,6 +19,13 @@ O domínio `npeanalytics.github.io` é compartilhado com outros sites (ex.: `NPE
 - Ao alterar qualquer arquivo de um app, aumente a `VERSAO` no `sw.js` daquele app.
 - Arquivo novo que o app precise offline deve entrar na lista de cache do `sw.js` correspondente.
 
+## Segurança (raiz e `report/`)
+- Cada `index.html` tem uma `Content-Security-Policy` em `<meta>`: só carrega scripts do próprio site e de `cdnjs.cloudflare.com`, estilos e fontes do Google Fonts, sem `object`, `base` ou envio de formulários. Ao usar uma origem nova (biblioteca, API, imagem externa), inclua-a na CSP, senão o navegador bloqueia sem aviso na tela.
+- Bibliotecas do cdnjs têm `integrity` (SRI, sha512) e `crossorigin="anonymous"`. Ao trocar a versão, troque o hash junto (valor em `https://api.cdnjs.com/libraries/<lib>/<versão>?fields=sri`), senão a biblioteca não carrega.
+- Todo texto vindo de dados (`dados.json`, `ativos_prioritarios.json`, `report.json`, planilha importada) entra no HTML só com `esc()` ou `textContent`.
+- Os service workers só guardam respostas válidas e não opacas; de fora, só as bibliotecas da lista `EXTERNOS` e as fontes do Google.
+- Limite conhecido: o repositório é público, então quem tiver o link vê o site e os dados. Restringir acesso exige login (ex.: Firebase), não só CSP.
+
 # 11. Integração obrigatória com GitHub
 
 O GitHub é o repositório oficial de versionamento e armazenamento do projeto.

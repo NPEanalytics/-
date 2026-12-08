@@ -1,6 +1,6 @@
 // Service worker do Dashboard NPE Vale
 // Ao alterar qualquer arquivo do app, aumente a versão abaixo para forçar a atualização.
-const VERSAO = 'dashboard-npe-raiz-v29';
+const VERSAO = 'dashboard-npe-raiz-v30';
 const CACHE_APP = VERSAO + '-app';
 const CACHE_EXT = VERSAO + '-ext';
 
@@ -48,7 +48,7 @@ async function redePrimeiro(req) {
   const cache = await caches.open(CACHE_APP);
   try {
     const resp = await fetch(req, { cache: 'no-cache' });
-    if (resp && resp.ok) cache.put(req, resp.clone());
+    if (resp && resp.ok && resp.type === 'basic') cache.put(req, resp.clone());
     return resp;
   } catch (_) {
     return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html'));
@@ -62,7 +62,8 @@ async function cachePrimeiro(req, nomeCache) {
   if (hit) return hit;
   try {
     const resp = await fetch(req);
-    if (resp && (resp.ok || resp.type === 'opaque')) cache.put(req, resp.clone());
+    // Só guarda respostas válidas e legíveis (nada opaco), para não fixar no cache um erro ou um arquivo adulterado.
+    if (resp && resp.ok && resp.type !== 'opaque') cache.put(req, resp.clone());
     return resp;
   } catch (_) {
     return hit || Response.error();
@@ -83,7 +84,8 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  if (['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) {
+  // De fora, só as bibliotecas listadas e as fontes do Google.
+  if (EXTERNOS.includes(req.url) || ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) {
     e.respondWith(cachePrimeiro(req, CACHE_EXT));
   }
 });

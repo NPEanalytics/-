@@ -2,6 +2,8 @@
 <html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dashboard NPE | Vale</title>
 <script>try{var t=localStorage.getItem('painel-npe-tema');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -15,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Dashboard NPE">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" crossorigin="anonymous">
 <style>
 /* Layout: faixa verde com filtros, abas de página, grade de cartões brancos sobre fundo cinza claro (mesma lógica do relatório Power BI) */
 :root{--bg:#e6f4e3;--card:#ffffff;--ink:#1d2b2f;--muted:#5b6c71;--line:#d5dcdd;--head:#00776b;--head-ink:#ffffff;
@@ -408,8 +410,8 @@ body{background:var(--bg)}
 <main class="wrap" id="main"></main>
 <footer><span id="foot"></span><span><button id="reset" hidden>Voltar aos dados publicados</button></span></footer>
 <div id="toast" hidden></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js" integrity="sha512-k37wQcV4v2h6jgYf5IUz1MoSKPpDs630XGSmCaCCOXxy2awgAWKHGZWr9nMyGgk3IOxA1NxdkN8r1JHgkUtMoQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 const EMBED=/*DATA*/null;
 const WRAP_MEIA_NOITE=true; // soma 24h quando a hora fim é menor que a hora início (ex.: 23h → 01h = 2h, nunca negativo)
@@ -425,7 +427,7 @@ const fd=s=>s?s.split('-').reverse().join('/'):'';
 const hm=v=>{if(v==null||isNaN(v))return '–';const t=Math.round(Math.abs(v)*60);return (v<0?'-':'')+Math.floor(t/60)+'h'+String(t%60).padStart(2,'0')};
 const nh=v=>v==null||isNaN(v)?'–':`${hm(v)} (${nf(v)})`;
 const isH=u=>u==='HHT'||u==='h';
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sum=(a,f=x=>x)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 const uniq=a=>[...new Set(a)];
 function num(v){const n=typeof v==='number'?v:parseFloat(String(v??'').replace(',','.'));return isNaN(n)?0:n}
@@ -623,7 +625,7 @@ function pgGeral(){
   {type:'gauge',z:5,silent:true,min:0,max:Math.max(meta,aca,destino,1),startAngle:200,endAngle:-20,radius:'92%',center:['50%','62%'],axisLine:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{show:false},pointer:{show:false},anchor:{show:false},detail:{valueAnimation:false,offsetCenter:[0,'8%'],fontSize:30,fontFamily:'Barlow Condensed,Arial Narrow,Arial,sans-serif',color:C.ink,formatter:()=>nf(aca)},data:[{value:+aca.toFixed(2)}]}]})+`<div class="note">Marcador amarelo: Destino = efetivo médio (${nf(efAvg)}) × ${nf(META_PESSOA,1)} m²/pessoa × ${dias} dias de execução = ${nf(destino)} m².<br>Meta acumulada: ${META_FIM_ANO[ANO]?`fixa, soma das medições até ${META_FIM_ANO[ANO].slice(5)}/${META_FIM_ANO[ANO].slice(0,4)}; não varia com a data`:`soma das metas mensais até ${refYM.slice(5)}/${refYM.slice(0,4)}`}.</div>`);
  h+=card('c4','Preparação | Acabamento',`<div class="pct">100%</div><div class="bar2"><div class="r"><span>Preparação</span><div class="b" style="width:100%">${nf(prep)}</div></div><div class="r"><span>Acabamento</span><div class="b" style="width:${Math.max(8,Math.min(100,prep?aca/prep*100:0))}%">${nf(aca)}</div></div></div><div class="pct">${nf(prep?aca/prep*100:null,1)}%</div>`);
  const E0=M.exec.filter(r=>pass(r,{per:1,geo:1,ativo:1,plano:1,ex:'sem'})),I=M.imp.filter(r=>pass(r,{per:1,geo:1,ex:'sem'})),iw=weekly(I,r=>r.h),ws=Object.keys(iw).map(Number).sort((a,b)=>a-b);
- h+=card('c4','Horas de impacto por semana',ch(250,{click:i=>{if(ws[i]!=null)tog(F.sem,String(ws[i]))},grid:{left:40,right:10,top:20,bottom:36},xAxis:ax({type:'category',data:ws,name:'Semana',nameLocation:'middle',nameGap:24,splitLine:{show:false}}),yAxis:ax({type:'value'}),tooltip:{trigger:'axis',backgroundColor:C.card,borderColor:C.line,textStyle:{color:C.ink},formatter:p=>`Semana ${p[0].name}<br><b>${nh(p[0].value)}</b>`},series:[{type:'bar',data:ws.map(w=>({value:+iw[w].toFixed(2),itemStyle:{opacity:!F.sem.size||F.sem.has(String(w))?1:.35}})),itemStyle:{color:C.teal,borderRadius:[3,3,0,0]},barMaxWidth:14}]}));
+ h+=card('c4','Horas de impacto por semana',ch(250,{click:i=>{if(ws[i]!=null)tog(F.sem,String(ws[i]))},grid:{left:40,right:10,top:20,bottom:36},xAxis:ax({type:'category',data:ws,name:'Semana',nameLocation:'middle',nameGap:24,splitLine:{show:false}}),yAxis:ax({type:'value'}),tooltip:{trigger:'axis',backgroundColor:C.card,borderColor:C.line,textStyle:{color:C.ink},formatter:p=>`Semana ${esc(p[0].name)}<br><b>${nh(p[0].value)}</b>`},series:[{type:'bar',data:ws.map(w=>({value:+iw[w].toFixed(2),itemStyle:{opacity:!F.sem.size||F.sem.has(String(w))?1:.35}})),itemStyle:{color:C.teal,borderRadius:[3,3,0,0]},barMaxWidth:14}]}));
  const pw=weekly(E0.filter(r=>r.etapa==='Jateamento'||r.etapa==='ST2'),r=>r.area),aw=weekly(E0.filter(r=>r.etapa==='Acabamento'),r=>r.area),w2=uniq([...Object.keys(pw),...Object.keys(aw)].map(Number)).sort((a,b)=>a-b);
  h+=card('c7','Preparação e Acabamento por semana (m²)',ch(300,{click:i=>{if(w2[i]!=null)tog(F.sem,String(w2[i]))},legend:{top:0,right:0,textStyle:{color:C.muted},icon:'roundRect'},grid:{left:44,right:10,top:30,bottom:36},xAxis:ax({type:'category',data:w2,name:'Semana',nameLocation:'middle',nameGap:24,splitLine:{show:false}}),yAxis:ax({type:'value'}),tooltip:{trigger:'axis',backgroundColor:C.card,borderColor:C.line,textStyle:{color:C.ink},valueFormatter:v=>nf(v)+' m²'},series:[{name:'Área Preparação',type:'bar',data:w2.map(w=>({value:+(pw[w]||0).toFixed(2),itemStyle:{opacity:!F.sem.size||F.sem.has(String(w))?1:.35}})),itemStyle:{color:C.teal,borderRadius:[3,3,0,0]},barMaxWidth:10},{name:'Área Acabamento',type:'bar',data:w2.map(w=>({value:+(aw[w]||0).toFixed(2),itemStyle:{opacity:!F.sem.size||F.sem.has(String(w))?1:.35}})),itemStyle:{color:C.amber,borderRadius:[3,3,0,0]},barMaxWidth:10}]}));
  const byD={};E.forEach(r=>{const x=byD[r.d]=byD[r.d]||{p:0,a:0,rows:[]};if(r.etapa==='Jateamento'||r.etapa==='ST2')x.p+=r.area;if(r.etapa==='Acabamento')x.a+=r.area;x.rows.push(r)});
