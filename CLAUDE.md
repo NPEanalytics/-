@@ -5,7 +5,6 @@
 - App principal (PWA) na raiz: `index.html`, `sw.js` (service worker), `manifest.webmanifest`, `icons/` e `imagens/`.
 - `dados.json`: dados do BI inteiro, exceto os ativos prioritários.
 - `ativos_prioritarios.json`: dados dos ativos prioritários, usados na Curva S do BI.
-- `index2.html`: não é usado. Não altere nem conte com ele.
 - `2027/`: outro app (PWA) com arquivos próprios. **Não mexa nesta pasta** até o responsável pedir (exceção autorizada em 08/12/2026: correção do `id` e dos caches do PWA).
 - `report/`: visualização do report dos ativos prioritários (PWA próprio, `report.json`), aberta pelo botão "Ver report ↗" do app principal.
 - Bibliotecas externas via CDN (ECharts e SheetJS/xlsx), guardadas em cache pelo service worker.
