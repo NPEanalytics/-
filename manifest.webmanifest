@@ -3,7 +3,7 @@
   "short_name": "Dashboard NPE",
   "description": "Dashboard de acompanhamento NPE Vale: execução diária, impactos, efetivo, wrench time e tintas.",
   "lang": "pt-BR",
-  "id": "./",
+  "id": "/-/",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
