@@ -2,10 +2,11 @@
 
 ## Visão geral do projeto
 - Site estático publicado pelo GitHub Pages em `https://npeanalytics.github.io/-/` (repositório `NPEanalytics/-`).
-- App principal (PWA) na raiz: `index.html`, `sw.js` (service worker), `manifest.webmanifest`,
-  `dados.json` e `ativos_prioritarios.json` (dados do dashboard), `icons/` e `imagens/`.
-- `index2.html`: cópia do `index.html`. Ao alterar um, confirme com o responsável se o outro também deve mudar.
-- `2027/`: outro app (PWA) com `index.html`, `sw.js`, `manifest.webmanifest`, dados e ícones próprios.
+- App principal (PWA) na raiz: `index.html`, `sw.js` (service worker), `manifest.webmanifest`, `icons/` e `imagens/`.
+- `dados.json`: dados do BI inteiro, exceto os ativos prioritários.
+- `ativos_prioritarios.json`: dados dos ativos prioritários, usados na Curva S do BI.
+- `index2.html`: não é usado. Não altere nem conte com ele.
+- `2027/`: outro app (PWA) com arquivos próprios. **Não mexa nesta pasta** até o responsável pedir (exceção autorizada em 08/12/2026: correção do `id` e dos caches do PWA).
 - `report/`: visualização do report dos ativos prioritários (PWA próprio, `report.json`), aberta pelo botão "Ver report ↗" do app principal.
 - Bibliotecas externas via CDN (ECharts e SheetJS/xlsx), guardadas em cache pelo service worker.
 
@@ -13,7 +14,7 @@
 O domínio `npeanalytics.github.io` é compartilhado com outros sites (ex.: `NPEanalytics/aderencia`), e os caches do navegador são do domínio inteiro. Por isso:
 - O `id` de cada manifesto deve ser único e absoluto: `/-/` (raiz), `/-/2027/` e `/-/report/`. Nunca use `"id": "./"`, porque ele é lido como a raiz do domínio e faz os apps se confundirem.
 - Cada service worker só pode apagar os próprios caches, pelo prefixo:
-  - raiz: `dashboard-npe-v<N>` (limpa só `dashboard-npe-v*`);
+  - raiz: `dashboard-npe-raiz-v<N>` (limpa só `dashboard-npe-raiz-*`);
   - `2027/`: `dashboard-npe-2027-v<N>` (limpa só `dashboard-npe-2027-*`);
   - `report/`: `report-visualizacao-v<N>` (limpa só `report-visualizacao-*`).
 - Ao alterar qualquer arquivo de um app, aumente a `VERSAO` no `sw.js` daquele app.

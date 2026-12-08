@@ -37,7 +37,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const nomes = await caches.keys();
-    await Promise.all(nomes.filter(n => n.startsWith('dashboard-npe-2027-') && !n.startsWith(VERSAO)).map(n => caches.delete(n)));
+    await Promise.all(nomes.filter(n => (n.startsWith('dashboard-npe-2027-') && !n.startsWith(VERSAO)) || /^dashboard-npe-v17-/.test(n)).map(n => caches.delete(n)));
     await self.clients.claim();
   })());
 });
