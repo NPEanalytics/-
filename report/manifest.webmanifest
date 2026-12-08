@@ -3,7 +3,7 @@
   "short_name": "Report Ativos",
   "description": "Visualização dos ativos prioritários: avanço, metragens e datas das medições.",
   "lang": "pt-BR",
-  "id": "./",
+  "id": "/-/report/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
