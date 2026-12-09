@@ -3,7 +3,9 @@
 # "Exportar" do site) e envia para o GitHub (NPEanalytics/-, branch main). O site publicado e
 # quem estiver com o painel aberto recebem os dados novos sozinhos.
 #
-# Uso (Windows PowerShell 5.1, com Excel instalado):
+# Lê o .xlsx/.xlsm direto (não precisa abrir o Excel).
+#
+# Uso (Windows PowerShell 5.1):
 #   configurar.cmd                -> escolhe as planilhas, guarda o token e agenda a cada 15 min
 #   publicar-dados.ps1 -Teste     -> só gera os arquivos em %LOCALAPPDATA%\DashboardNPE\saida
 #   publicar-dados.ps1 -Forcar    -> publica mesmo sem mudança na planilha
@@ -22,6 +24,9 @@ $Abas   = @('Execucao Diaria','Registro Impactos','Efetivo','Wrench Time','Fato 
 $Inv    = [Globalization.CultureInfo]::InvariantCulture
 $Utf8   = New-Object Text.UTF8Encoding $false
 Add-Type -AssemblyName System.Web
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$NsRel  = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 
 if (-not (Test-Path $Pasta)) { New-Item -ItemType Directory -Path $Pasta | Out-Null }
 
@@ -47,18 +52,102 @@ function JVal($v) {
   return (JStr ([string]$v))
 }
 
-# ---------- Leitura das abas (equivale a sheet_to_json header:1, raw:true, defval:null) ----------
-function LerAba($ws, [bool]$tirarVazias) {
-  $lin = New-Object System.Collections.Generic.List[object]
-  $v = $ws.UsedRange.Value2
-  if ($null -eq $v) { return ,$lin }
-  if (-not ($v -is [array])) { $lin.Add([object[]]@($v)); return ,$lin }
-  $nr = $v.GetLength(0); $nc = $v.GetLength(1)
-  for ($r = 1; $r -le $nr; $r++) {
-    $row = New-Object object[] $nc; $algo = $false
-    for ($c = 1; $c -le $nc; $c++) { $x = $v[$r, $c]; $row[$c - 1] = $x; if ($null -ne $x) { $algo = $true } }
-    if ($algo -or -not $tirarVazias) { $lin.Add($row) }
+# ---------- Leitura do .xlsx sem Excel (equivale a sheet_to_json header:1, raw:true, defval:null) ----------
+function XmlDe($zip, [string]$nome) {
+  $e = $zip.GetEntry($nome)
+  if (-not $e) { return $null }
+  $sr = New-Object IO.StreamReader($e.Open(), [Text.Encoding]::UTF8)
+  try { $x = New-Object Xml.XmlDocument; $x.XmlResolver = $null; $x.LoadXml($sr.ReadToEnd()); return $x } finally { $sr.Close() }
+}
+function Desesc([string]$s) {
+  if ($s.IndexOf('_x') -lt 0) { return $s }
+  [regex]::Replace($s, '_x([0-9A-Fa-f]{4})_', { param($m) [string][char][Convert]::ToInt32($m.Groups[1].Value, 16) })
+}
+function TextoSi($si) {
+  $sb = New-Object Text.StringBuilder
+  foreach ($n in $si.ChildNodes) {
+    if ($n.LocalName -eq 't') { [void]$sb.Append($n.InnerText) }
+    elseif ($n.LocalName -eq 'r') { foreach ($m in $n.ChildNodes) { if ($m.LocalName -eq 't') { [void]$sb.Append($m.InnerText) } } }
   }
+  return (Desesc $sb.ToString())
+}
+function Ref([string]$r) {   # "B12" -> @(12, 2)
+  $c = 0; $i = 0
+  while ($i -lt $r.Length -and [char]::IsLetter($r[$i])) { $c = $c * 26 + ([int][char]::ToUpper($r[$i]) - 64); $i++ }
+  $l = 0; if ($i -lt $r.Length) { [void][int]::TryParse($r.Substring($i), [ref]$l) }
+  return @($l, $c)
+}
+function LerFolha($x, $ss) {
+  $lin = New-Object System.Collections.Generic.List[object]
+  if (-not $x) { return ,$lin }
+  $dados = $null; $dim = $null
+  foreach ($n in $x.DocumentElement.ChildNodes) { if ($n.LocalName -eq 'sheetData') { $dados = $n } elseif ($n.LocalName -eq 'dimension') { $dim = $n.GetAttribute('ref') } }
+  if (-not $dados) { return ,$lin }
+  $cel = New-Object System.Collections.Generic.List[object]
+  $r0 = [int]::MaxValue; $r1 = 0; $c0 = [int]::MaxValue; $c1 = 0; $rAuto = 0
+  foreach ($row in $dados.ChildNodes) {
+    if ($row.LocalName -ne 'row') { continue }
+    $ra = $row.GetAttribute('r'); if ($ra) { $rn = [int]$ra } else { $rn = $rAuto + 1 }; $rAuto = $rn; $cAuto = 0
+    foreach ($c in $row.ChildNodes) {
+      if ($c.LocalName -ne 'c') { continue }
+      $ca = $c.GetAttribute('r'); if ($ca) { $cn = (Ref $ca)[1] } else { $cn = $cAuto + 1 }; $cAuto = $cn
+      $tp = $c.GetAttribute('t'); $v = $null; $vt = $null; $is = $null
+      foreach ($k in $c.ChildNodes) { if ($k.LocalName -eq 'v') { $vt = $k.InnerText } elseif ($k.LocalName -eq 'is') { $is = $k } }
+      if ($tp -eq 's') { if ($null -ne $vt) { $v = $ss[[int]$vt] } }
+      elseif ($tp -eq 'inlineStr') { if ($is) { $v = TextoSi $is } }
+      elseif ($tp -eq 'str') { if ($null -ne $vt) { $v = Desesc $vt } }
+      elseif ($tp -eq 'b') { if ($null -ne $vt) { $v = ($vt -eq '1') } }
+      elseif ($tp -eq 'e') { $v = $null }
+      elseif ($tp -eq 'd') { $v = $vt }
+      elseif ($null -ne $vt -and $vt -ne '') { $v = [double]::Parse($vt, [Globalization.NumberStyles]::Float, $Inv) }
+      if ($null -eq $v) { continue }
+      if ($rn -lt $r0) { $r0 = $rn }; if ($rn -gt $r1) { $r1 = $rn }; if ($cn -lt $c0) { $c0 = $cn }; if ($cn -gt $c1) { $c1 = $cn }
+      $cel.Add(@($rn, $cn, $v))
+    }
+  }
+  if (-not $cel.Count) { return ,$lin }
+  if ($dim) {   # área declarada da aba (como o SheetJS), sem aceitar áreas absurdas
+    $pp = $dim.Split(':'); $a = Ref $pp[0]; if ($pp.Length -gt 1) { $b = Ref $pp[1] } else { $b = $a }
+    if ($a[0] -gt 0 -and $a[1] -gt 0) { $r0 = [math]::Min($r0, $a[0]); $c0 = [math]::Min($c0, $a[1]) }
+    if ($b[0] -ge $r1 -and $b[0] -le $r1 + 1000) { $r1 = $b[0] }
+    if ($b[1] -ge $c1 -and $b[1] -le $c1 + 50) { $c1 = $b[1] }
+  }
+  $nc = $c1 - $c0 + 1; $mapa = @{}
+  foreach ($e in $cel) { $ri = $e[0]; if (-not $mapa.ContainsKey($ri)) { $mapa[$ri] = New-Object object[] $nc }; $mapa[$ri][$e[1] - $c0] = $e[2] }
+  for ($r = $r0; $r -le $r1; $r++) { if ($mapa.ContainsKey($r)) { $lin.Add($mapa[$r]) } else { $lin.Add((New-Object object[] $nc)) } }
+  return ,$lin
+}
+function LerXlsx([string]$arq) {
+  # copia antes de ler: funciona com a planilha aberta no Excel e nunca altera o original
+  $t = Join-Path $env:TEMP ('dashnpe_' + [guid]::NewGuid().ToString('N') + '.zip')
+  Copy-Item -LiteralPath $arq -Destination $t
+  $zip = $null
+  try {
+    $zip = [IO.Compression.ZipFile]::OpenRead($t)
+    $wbx = XmlDe $zip 'xl/workbook.xml'
+    if (-not $wbx) { throw 'não é um .xlsx/.xlsm válido (salve como Pasta de Trabalho do Excel)' }
+    $rels = @{}; $rx = XmlDe $zip 'xl/_rels/workbook.xml.rels'
+    foreach ($r in $rx.DocumentElement.ChildNodes) { if ($r.LocalName -eq 'Relationship') { $rels[$r.GetAttribute('Id')] = $r.GetAttribute('Target') } }
+    $ss = New-Object System.Collections.Generic.List[string]
+    $sx = XmlDe $zip 'xl/sharedStrings.xml'
+    if ($sx) { foreach ($si in $sx.DocumentElement.ChildNodes) { if ($si.LocalName -eq 'si') { $ss.Add((TextoSi $si)) } } }
+    $nomes = New-Object System.Collections.Generic.List[string]; $abas = @{}
+    foreach ($sh in $wbx.SelectNodes("//*[local-name()='sheet']")) {
+      $nome = $sh.GetAttribute('name'); $alvo = [string]$rels[$sh.GetAttribute('id', $NsRel)]
+      if ($alvo.StartsWith('/')) { $alvo = $alvo.Substring(1) } else { $alvo = 'xl/' + $alvo }
+      $nomes.Add($nome); $abas[$nome] = LerFolha (XmlDe $zip $alvo) $ss
+    }
+    return @{ nomes = $nomes; abas = $abas }
+  } finally {
+    if ($zip) { $zip.Dispose() }
+    Remove-Item -LiteralPath $t -ErrorAction SilentlyContinue
+  }
+}
+function LerAba($wb, [string]$nome, [bool]$tirarVazias) {
+  $todas = $wb.abas[$nome]
+  if (-not $tirarVazias) { return ,$todas }
+  $lin = New-Object System.Collections.Generic.List[object]
+  foreach ($row in $todas) { foreach ($x in $row) { if ($null -ne $x) { $lin.Add($row); break } } }
   return ,$lin
 }
 
@@ -101,8 +190,8 @@ function R2([double]$x) { [math]::Round($x, 2, [MidpointRounding]::AwayFromZero)
 
 function GerarAtivos($wb) {
   $itens = @()
-  foreach ($ws in $wb.Worksheets) {
-    $rows = LerAba $ws $false
+  foreach ($nomeAba in $wb.nomes) {
+    $rows = LerAba $wb $nomeAba $false
     $hi = -1
     for ($i = 0; $i -lt $rows.Count; $i++) {
       $b = if ($rows[$i].Length -gt 1) { $rows[$i][1] } else { $null }
@@ -125,43 +214,22 @@ function GerarAtivos($wb) {
     $p = $nome -split ' - '
     $grupo = if ($p.Count -gt 1) { $p[0].Trim() } else { $nome }
     $jm = ($med | ForEach-Object { '{"d":' + (JVal $_.d) + ',"a":' + (JVal ([double]$_.a)) + '}' }) -join ','
-    $itens += '{"aba":' + (JStr $ws.Name) + ',"grupo":' + (JStr $grupo) + ',"nome":' + (JStr $nome) + ',"escopo":' + (JVal (R2 (Num $prim[1]))) + ',"medicoes":[' + $jm + ']}'
+    $itens += '{"aba":' + (JStr $nomeAba) + ',"grupo":' + (JStr $grupo) + ',"nome":' + (JStr $nome) + ',"escopo":' + (JVal (R2 (Num $prim[1]))) + ',"medicoes":[' + $jm + ']}'
   }
   return @{ corpo = '[' + ($itens -join ',') + ']'; n = $itens.Count }
 }
 
 function GerarDados($wb) {
-  $nomes = @(); foreach ($ws in $wb.Worksheets) { $nomes += $ws.Name }
+  $nomes = @($wb.nomes)
   $faltam = @($Abas | Where-Object { $nomes -notcontains $_ })
   if ($faltam.Count) { throw ('faltam as abas: ' + ($faltam -join ', ')) }
   $partes = @(); $resumo = @()
   foreach ($a in $Abas) {
-    $rows = LerAba $wb.Worksheets.Item($a) $true
+    $rows = LerAba $wb $a $true
     $partes += (JStr $a) + ':' + (JLinhas $rows)
     $resumo += "$a=$($rows.Count)"
   }
   return @{ corpo = '{' + ($partes -join ',') + '}'; resumo = ($resumo -join ', ') }
-}
-
-# ---------- Excel ----------
-function ComExcel([string[]]$arquivos, [scriptblock]$fazer) {
-  $xl = $null; $wbs = @(); $tmps = @()
-  try {
-    $xl = New-Object -ComObject Excel.Application
-    $xl.Visible = $false; $xl.DisplayAlerts = $false; $xl.AskToUpdateLinks = $false
-    foreach ($f in $arquivos) {
-      # copia antes de abrir: funciona com a planilha aberta no Excel e nunca altera o original
-      $t = Join-Path $env:TEMP ('dashnpe_' + [guid]::NewGuid().ToString('N') + [IO.Path]::GetExtension($f))
-      Copy-Item -LiteralPath $f -Destination $t; $tmps += $t
-      $wbs += $xl.Workbooks.Open($t, 0, $true)
-    }
-    & $fazer $wbs
-  } finally {
-    foreach ($w in $wbs) { try { $w.Close($false) } catch {} ; [void][Runtime.InteropServices.Marshal]::ReleaseComObject($w) }
-    if ($xl) { try { $xl.Quit() } catch {} ; [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl) }
-    [GC]::Collect(); [GC]::WaitForPendingFinalizers()
-    foreach ($t in $tmps) { Remove-Item -LiteralPath $t -ErrorAction SilentlyContinue }
-  }
 }
 
 # ---------- GitHub ----------
@@ -267,26 +335,21 @@ foreach ($k in @('dados', 'ativos')) {
 if (-not $jobs.Count) { exit 0 }
 
 $saidas = @{}
-try {
-  ComExcel ($jobs | ForEach-Object { $_.f }) {
-    param($wbs)
-    for ($i = 0; $i -lt $jobs.Count; $i++) {
-      $j = $jobs[$i]
-      try {
-        if ($j.k -eq 'dados') {
-          $g = GerarDados $wbs[$i]
-          $saidas.dados = @{ texto = $g.corpo; hash = (Hash $g.corpo); info = $g.resumo }
-        } else {
-          $g = GerarAtivos $wbs[$i]
-          if (-not $g.n) { throw 'nenhuma aba com ESCOPO TOTAL PREVISTO' }
-          $ger = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
-          $txt = '{"fonte":' + (JStr ([IO.Path]::GetFileName($j.f))) + ',"gerado":' + (JStr $ger) + ',"ativos":' + $g.corpo + '}'
-          $saidas.ativos = @{ texto = $txt; hash = (Hash $g.corpo); info = "$($g.n) ativos" }
-        }
-      } catch { Log "ERRO ao ler a planilha de $($j.k): $($_.Exception.Message)" }
+foreach ($j in $jobs) {
+  try {
+    $wb = LerXlsx $j.f
+    if ($j.k -eq 'dados') {
+      $g = GerarDados $wb
+      $saidas.dados = @{ texto = $g.corpo; hash = (Hash $g.corpo); info = $g.resumo }
+    } else {
+      $g = GerarAtivos $wb
+      if (-not $g.n) { throw 'nenhuma aba com ESCOPO TOTAL PREVISTO' }
+      $ger = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
+      $txt = '{"fonte":' + (JStr ([IO.Path]::GetFileName($j.f))) + ',"gerado":' + (JStr $ger) + ',"ativos":' + $g.corpo + '}'
+      $saidas.ativos = @{ texto = $txt; hash = (Hash $g.corpo); info = "$($g.n) ativos" }
     }
-  }
-} catch { Log "ERRO ao abrir o Excel: $($_.Exception.Message)"; exit 1 }
+  } catch { Log "ERRO ao ler a planilha de $($j.k): $($_.Exception.Message)" }
+}
 
 $arq = @{ dados = 'dados.json'; ativos = 'ativos_prioritarios.json' }
 if ($Teste) {
