@@ -259,6 +259,19 @@ function Enviar([string]$caminho, [string]$conteudo, [string]$tok) {
   return $r.commit.sha.Substring(0, 7)
 }
 
+function MsgErro($err) {   # junta a explicação que o GitHub manda no corpo da resposta
+  $m = $err.Exception.Message
+  try {
+    $resp = $err.Exception.Response
+    if ($resp) {
+      $sr = New-Object IO.StreamReader($resp.GetResponseStream()); $b = $sr.ReadToEnd(); $sr.Close()
+      $j = $b | ConvertFrom-Json
+      if ($j.message) { $m += ' | GitHub: ' + $j.message }
+    }
+  } catch {}
+  if ($m -match '\(403\)|\(404\)') { $m += ' | Confira o token: dono NPEanalytics, repositório NPEanalytics/-, Contents: Read and write e, se pedido, aprovado pela organização.' }
+  return $m
+}
 function Hash([string]$s) {
   $sha = [Security.Cryptography.SHA256]::Create()
   ([BitConverter]::ToString($sha.ComputeHash($Utf8.GetBytes($s)))).Replace('-', '')
@@ -370,5 +383,5 @@ foreach ($j in $jobs) {
     }
     $cfg.($j.k + 'Data') = $j.dt; $cfg.($j.k + 'Hash') = $s.hash
     SalvarCfg $cfg
-  } catch { Log "ERRO ao publicar $($arq[$j.k]): $($_.Exception.Message)" }
+  } catch { Log "ERRO ao publicar $($arq[$j.k]): $(MsgErro $_)" }
 }

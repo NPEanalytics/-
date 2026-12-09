@@ -11,7 +11,7 @@ Precisa de: Windows e o PC ligado, com você logado. Não precisa abrir o Excel:
    - Repository access: *Only select repositories* → `NPEanalytics/-`
    - Permissions → Repository → **Contents: Read and write**
    - Expiration: até 1 ano (anote a data: quando vencer, repita este passo e o 3)
-   - Se a organização pedir aprovação do token, um dono da `NPEanalytics` precisa aprovar.
+   - Se a organização pedir aprovação do token, um dono da `NPEanalytics` precisa aprovar em <https://github.com/organizations/NPEanalytics/settings/personal-access-token-requests>. Enquanto não aprovar, a publicação dá erro 403.
 2. Baixe para uma pasta do PC os dois arquivos desta pasta: `publicar-dados.ps1` e `configurar.cmd`.
 3. Dê dois cliques em `configurar.cmd` e:
    - escolha a planilha do BI (abas Execucao Diaria, Wrench Time, Efetivo...);
