@@ -1181,10 +1181,14 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>draw())
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,5000)}
 let CUR=null,SRC='';
-// Atualização automática: com o painel aberto, confere a cada 5 min (e ao voltar para a aba) se dados.json
+// Atualização automática: com o painel aberto, confere a cada 1 min (e ao voltar para a aba) se dados.json
 // ou ativos_prioritarios.json mudaram no site e redesenha mantendo página, ano e filtros.
-const TXT={d:'',p:'',old:{}},AUTO_MS=5*60*1000;
-async function lerNovo(u,k){try{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)return null;const t=await r.text();if(!t)return null;if(t===TXT[k]){TXT.old[k]='';return null}if(t===TXT.old[k])return null; // versão anterior ainda no ar logo depois de publicar
+// Cada conferência é só um HEAD (cabeçalho ETag); o arquivo inteiro só é baixado quando muda.
+const TXT={d:'',p:'',old:{}},TAG={},AUTO_MS=60*1000;
+async function lerNovo(u,k){try{
+ const h=await fetch(u,{method:'HEAD',cache:'no-store'});const tag=h.ok?(h.headers.get('ETag')||h.headers.get('Last-Modified')||''):'';
+ if(tag&&tag===TAG[k])return null;
+ const r=await fetch(u,{cache:'no-cache'});if(!r.ok)return null;const t=await r.text();if(!t)return null;if(t===TXT.old[k])return null;TAG[k]=tag;if(t===TXT[k]){TXT.old[k]='';return null} // versão anterior ainda no ar logo depois de publicar
  const j=JSON.parse(t);TXT[k]=t;return j}catch(_){return null}}
 async function autoAtualizar(){
  if(document.hidden||!navigator.onLine||SRC==='preview'||PRI_SRC==='preview'||!M0)return;
