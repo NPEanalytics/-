@@ -1243,7 +1243,8 @@ async function atualizarDados(trocar){
   if(!D&&!P){toast('Nenhuma planilha reconhecida'+(ign.length?' ('+ign.join(', ')+')':'')+'. A do BI precisa das abas '+NEED.join(', ')+'; a dos ativos, de abas com “ESCOPO TOTAL PREVISTO”.');return}
   const res=[];
   if(D){const t=JSON.stringify(D);
-   if(t===TXT.d)res.push('BI sem mudança');
+   let pub='';try{pub=TXT.d?JSON.stringify(JSON.parse(TXT.d)):''}catch(_){} // compara valores, não a forma de escrever os números
+   if(t===pub)res.push('BI sem mudança');
    else{const c=await publicar('dados.json',t);TXT.old.d=TXT.d;TXT.d=t;CUR=D;M0=build(D);const anos=anosDe(M0);if(!anos.includes(ANO))ANO=anos[anos.length-1]||ANO;M=viewAno(M0,ANO);res.push('BI publicado ('+c+')')}}
   if(P){if(PRI&&JSON.stringify(PRI.ativos)===JSON.stringify(P))res.push('ativos sem mudança');
    else{const o={fonte:nomeP,gerado:new Date().toISOString(),ativos:P},t=JSON.stringify(o),c=await publicar(ARQ_PRI,t);TXT.old.p=TXT.p;TXT.p=t;PRI=o;PRI_SRC='publicado';res.push('ativos publicados ('+c+')')}}
