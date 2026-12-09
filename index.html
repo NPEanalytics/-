@@ -2,7 +2,7 @@
 <html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dashboard NPE | Vale</title>
@@ -76,6 +76,16 @@ nav.tabs a.on{color:var(--teal);border-bottom-color:var(--teal);font-weight:600}
 .menu-toggle svg{width:18px;height:18px;display:block}
 .menu-panel{position:absolute;z-index:40;top:100%;right:max(16px,env(safe-area-inset-right,0px));margin-top:2px;min-width:200px;display:flex;flex-direction:column;gap:6px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .menu-panel[hidden]{display:none}
+.menu-panel .btn[hidden]{display:none}
+#tokDlg{max-width:min(440px,calc(100vw - 32px));border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:18px 20px;font:15px/1.45 var(--font)}
+#tokDlg::backdrop{background:rgba(0,0,0,.45)}
+#tokDlg h3{margin:0 0 6px;font:600 20px var(--disp)}
+#tokDlg p{margin:0 0 12px;color:var(--muted)}
+#tokDlg label{display:block;font-weight:600;margin-bottom:4px}
+#tokDlg input{width:100%;font:16px var(--font);padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#tokDlg .tok-err{color:var(--red);margin:8px 0 0}
+#tokDlg .dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#tokDlg .dlg-ok{background:var(--teal);color:#fff;border-color:var(--teal)}
 .menu-panel .btn{width:100%;text-align:left;color:var(--ink);border-color:var(--line)}
 .menu-panel .btn:hover{background:var(--track)}
 main{padding-block:14px 24px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
@@ -388,21 +398,20 @@ body{background:var(--bg)}
 <div class="brand-actions">
  <div class="brand"><img src="imagens/npelogob.png" alt="NPE"><img src="imagens/valelogob.png" alt="Vale"></div>
 </div>
-<input type="file" id="file" accept=".xlsx,.xlsm" hidden>
 <div class="fgroup"><div class="anosel" id="anoBox"></div><div class="filters" id="filters"></div></div>
 <button class="btn theme-toggle" id="bgToggle" type="button" aria-label="Alternar tema" title="Alternar tema">☀</button>
 </div></header>
 <div class="tabbar">
 <nav class="tabs wrap" id="tabs"></nav>
 <div class="menu">
- <button class="menu-toggle" id="menuBtn" type="button" aria-label="Atualizar e exportar dados" aria-haspopup="true" aria-expanded="false" aria-controls="menuPanel" title="Atualizar / exportar">
+ <button class="menu-toggle" id="menuBtn" type="button" aria-label="Atualizar dados" aria-haspopup="true" aria-expanded="false" aria-controls="menuPanel" title="Atualizar dados">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg>
  </button>
  <div class="menu-panel" id="menuPanel" hidden>
-  <button class="btn" id="up" type="button">Atualizar planilha</button>
-  <button class="btn" id="exp" type="button" hidden>Exportar dados.json</button>
-  <button class="btn" id="upPri" type="button">Atualizar ativos prioritários</button>
-  <button class="btn" id="expPri" type="button" hidden>Exportar ativos_prioritarios.json</button>
+  <button class="btn" id="pub" type="button" hidden>Atualizar dados</button>
+  <button class="btn" id="pubTroca" type="button" hidden>Trocar planilhas</button>
+  <button class="btn" id="pubSair" type="button" hidden>Sair do modo editor</button>
+  <button class="btn" id="pubEntrar" type="button">Modo editor</button>
  </div>
 </div>
 </div>
@@ -410,6 +419,13 @@ body{background:var(--bg)}
 <main class="wrap" id="main"></main>
 <footer><span id="foot"></span><span><button id="reset" hidden>Voltar aos dados publicados</button></span></footer>
 <div id="toast" hidden></div>
+<dialog id="tokDlg" aria-labelledby="tokT">
+ <h3 id="tokT">Modo editor</h3>
+ <p>Cole o token do GitHub com <b>Contents: Read and write</b> no repositório NPEanalytics/-. Ele fica guardado só neste navegador; sem ele ninguém consegue atualizar os dados.</p>
+ <label for="tokIn">Token</label><input type="password" id="tokIn" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+ <p class="tok-err" id="tokErr" hidden></p>
+ <div class="dlg-acts"><button type="button" class="btn" id="tokCancel">Cancelar</button><button type="button" class="btn dlg-ok" id="tokOk">Entrar</button></div>
+</dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js" integrity="sha512-k37wQcV4v2h6jgYf5IUz1MoSKPpDs630XGSmCaCCOXxy2awgAWKHGZWr9nMyGgk3IOxA1NxdkN8r1JHgkUtMoQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
@@ -826,7 +842,7 @@ function parsePri(wb){
 async function priLoad(){
  PRI_LOADING=true;
  try{const r=await fetch(ARQ_PRI,{cache:'no-cache'});if(r.ok){const t=await r.text();PRI=JSON.parse(t);PRI_SRC='publicado';TXT.p=t}}catch(_){}
- PRI_LOADING=false;$('#expPri').hidden=!PRI;
+ PRI_LOADING=false;
  if(M&&page)draw()}
 
 /* ---------- Wrench Time ---------- */
@@ -1167,8 +1183,9 @@ function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeou
 let CUR=null,SRC='';
 // Atualização automática: com o painel aberto, confere a cada 5 min (e ao voltar para a aba) se dados.json
 // ou ativos_prioritarios.json mudaram no site e redesenha mantendo página, ano e filtros.
-const TXT={d:'',p:''},AUTO_MS=5*60*1000;
-async function lerNovo(u,k){try{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)return null;const t=await r.text();if(!t||t===TXT[k])return null;const j=JSON.parse(t);TXT[k]=t;return j}catch(_){return null}}
+const TXT={d:'',p:'',old:{}},AUTO_MS=5*60*1000;
+async function lerNovo(u,k){try{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)return null;const t=await r.text();if(!t)return null;if(t===TXT[k]){TXT.old[k]='';return null}if(t===TXT.old[k])return null; // versão anterior ainda no ar logo depois de publicar
+ const j=JSON.parse(t);TXT[k]=t;return j}catch(_){return null}}
 async function autoAtualizar(){
  if(document.hidden||!navigator.onLine||SRC==='preview'||PRI_SRC==='preview'||!M0)return;
  if(document.querySelector('.pn:not([hidden])')||!$('#menuPanel').hidden)return; // não fecha um filtro ou menu aberto
@@ -1180,32 +1197,79 @@ async function autoAtualizar(){
 setInterval(autoAtualizar,AUTO_MS);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoAtualizar()});
 addEventListener('online',autoAtualizar);
-function load(S,src){CUR=S;SRC=src;M0=build(S);const anos=anosDe(M0);if(!anos.includes(ANO))ANO=anos[anos.length-1]||String(new Date().getFullYear());M=viewAno(M0,ANO);F=newF();$('#reset').hidden=src!=='preview';$('#exp').hidden=false;route()}
-// Protege as ações de atualização e exportação com senha.
-// Observação: em um HTML estático, esta proteção é apenas de interface.
-const SENHA_EDICAO='0000';
-function autorizarEdicao(){
- const senha=prompt('Digite a senha para editar o painel:');
- if(senha!==SENHA_EDICAO){toast('Senha incorreta. Ação não autorizada.');return false}
- return true;
-}
-$('#up').onclick=()=>{if(autorizarEdicao())$('#file').click()};
-$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
- try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const miss=NEED.filter(n=>!wb.SheetNames.includes(n));
-  if(miss.length){toast('Planilha não carregada. Faltam as abas: '+miss.join(', '));return}
-  const S={};NEED.forEach(n=>{S[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}).filter(r=>r.some(c=>c!=null))});
-  load(S,'preview');toast('Planilha '+f.name+' carregada só neste navegador. Para publicar, clique em Exportar dados.json.')}
- catch(err){toast('Não foi possível ler o arquivo: '+err.message)}e.target.value=''};
-$('#exp').onclick=()=>{if(!autorizarEdicao())return;try{const b=new Blob([JSON.stringify(CUR)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='dados.json';document.body.appendChild(a);a.click();a.remove();toast('dados.json gerado. Suba esse arquivo no GitHub para atualizar o site.')}catch(err){toast('Não foi possível gerar o arquivo: '+err.message)}};
-const filePri=document.createElement('input');filePri.type='file';filePri.accept='.xlsx,.xlsm';filePri.hidden=true;document.body.appendChild(filePri);
-$('#upPri').onclick=()=>{if(autorizarEdicao())filePri.click()};
-filePri.onchange=async e=>{const f=e.target.files[0];if(!f)return;
- try{const at=parsePri(XLSX.read(await f.arrayBuffer(),{type:'array'}));
-  if(!at.length){toast('Planilha não carregada: nenhuma aba com “ESCOPO TOTAL PREVISTO” foi encontrada.');return}
-  PRI={fonte:f.name,gerado:new Date().toISOString(),ativos:at};PRI_SRC='preview';$('#expPri').hidden=false;draw();$('#reset').hidden=false;
-  toast('Planilha '+f.name+' carregada só neste navegador. Para publicar, clique em Exportar ativos_prioritarios.json.')}
- catch(err){toast('Não foi possível ler o arquivo: '+err.message)}finally{e.target.value=''}};
-$('#expPri').onclick=()=>{if(!autorizarEdicao())return;try{const b=new Blob([JSON.stringify(Object.assign({},PRI,{gerado:new Date().toISOString()}))],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=ARQ_PRI;document.body.appendChild(a);a.click();a.remove();toast(ARQ_PRI+' gerado. Suba esse arquivo no GitHub (ao lado do index.html) para atualizar o site.')}catch(err){toast('Não foi possível gerar o arquivo: '+err.message)}};
+function load(S,src){CUR=S;SRC=src;M0=build(S);const anos=anosDe(M0);if(!anos.includes(ANO))ANO=anos[anos.length-1]||String(new Date().getFullYear());M=viewAno(M0,ANO);F=newF();$('#reset').hidden=src!=='preview';route()}
+/* ---------- Modo editor: o botão Atualizar dados lê as planilhas e publica direto no GitHub ----------
+   Sem senha no código: a permissão é o token do GitHub de quem atualiza (só NPEanalytics/-, Contents: Read and write),
+   guardado apenas no navegador dessa pessoa. Quem não tem o token não vê o botão e, mesmo forçando, o GitHub recusa.
+   As planilhas escolhidas ficam lembradas (Chrome/Edge): nos próximos cliques é só confirmar o acesso. */
+const GH={repo:'NPEanalytics/-',branch:'main',chave:'dashnpe-gh-token'};
+function ghTok(){try{return localStorage.getItem(GH.chave)||''}catch(_){return ''}}
+function editorUI(){const ed=!!ghTok();$('#pub').hidden=!ed;$('#pubTroca').hidden=!ed;$('#pubSair').hidden=!ed;$('#pubEntrar').hidden=ed}
+async function gh(path,opt={},tok=ghTok()){
+ const h={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};if(opt.body)h['Content-Type']='application/json';
+ const r=await fetch('https://api.github.com/repos/'+GH.repo+path,Object.assign({cache:'no-store'},opt,{headers:h}));
+ if(!r.ok){let m='';try{m=(await r.json()).message||''}catch(_){}const e=new Error(r.status+(m?' '+m:''));e.status=r.status;throw e}
+ return r.json()}
+function b64(t){const u=new TextEncoder().encode(t);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+async function publicar(arq,txt){let sha;
+ try{sha=(await gh('/contents/'+encodeURIComponent(arq)+'?ref='+GH.branch)).sha}catch(e){if(e.status!==404)throw e}
+ const corpo={message:'Atualiza '+arq+' (botão Atualizar dados)',content:b64(txt),branch:GH.branch};if(sha)corpo.sha=sha;
+ return (await gh('/contents/'+encodeURIComponent(arq),{method:'PUT',body:JSON.stringify(corpo)})).commit.sha.slice(0,7)}
+// planilhas lembradas (o IndexedDB guarda o "atalho" para o arquivo, não o conteúdo)
+function idb(modo,fn){return new Promise((ok,er)=>{const q=indexedDB.open('dashnpe',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onerror=()=>er(q.error);
+ q.onsuccess=()=>{const t=q.result.transaction('kv',modo),r=fn(t.objectStore('kv'));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>er(t.error)}})}
+const hGet=()=>idb('readonly',s=>s.get('planilhas')).catch(()=>null),hSet=v=>idb('readwrite',s=>s.put(v,'planilhas')).catch(()=>{});
+async function escolher(){
+ if('showOpenFilePicker' in window){const hs=await showOpenFilePicker({multiple:true,types:[{description:'Planilhas do Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx'],'application/vnd.ms-excel.sheet.macroEnabled.12':['.xlsm']}}]});await hSet(hs);return hs}
+ return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xlsm';i.multiple=true;i.onchange=()=>ok([...i.files]);i.click()})}
+async function planilhas(trocar){let hs=trocar?null:await hGet();
+ if(hs&&hs.length)for(const h of hs){if(await h.queryPermission({mode:'read'})!=='granted'&&await h.requestPermission({mode:'read'})!=='granted'){hs=null;break}}
+ if(!hs||!hs.length)hs=await escolher();
+ return Promise.all(hs.map(h=>h.getFile?h.getFile():h))}
+let PUBLICANDO=false;
+async function atualizarDados(trocar){
+ if(PUBLICANDO)return;if(!ghTok()){abrirTok();return}
+ let fs;
+ try{fs=await planilhas(trocar)}
+ catch(e){if(e.name==='AbortError')return;
+  if(e.name!=='NotFoundError'){toast('Não foi possível abrir as planilhas: '+e.message);return}
+  toast('Uma planilha mudou de lugar: escolha de novo.');try{fs=await planilhas(true)}catch(_){return}}
+ if(!fs||!fs.length)return;
+ PUBLICANDO=true;$('#pub').disabled=true;toast('Lendo '+fs.map(f=>f.name).join(' e ')+'...');
+ try{let D=null,P=null,nomeP='';const ign=[];
+  for(const f of fs){const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+   if(NEED.every(n=>wb.SheetNames.includes(n))){D={};NEED.forEach(n=>{D[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}).filter(r=>r.some(c=>c!=null))})}
+   else{const at=parsePri(wb);if(at.length){P=at;nomeP=f.name}else ign.push(f.name)}}
+  if(!D&&!P){toast('Nenhuma planilha reconhecida'+(ign.length?' ('+ign.join(', ')+')':'')+'. A do BI precisa das abas '+NEED.join(', ')+'; a dos ativos, de abas com “ESCOPO TOTAL PREVISTO”.');return}
+  const res=[];
+  if(D){const t=JSON.stringify(D);
+   if(t===TXT.d)res.push('BI sem mudança');
+   else{const c=await publicar('dados.json',t);TXT.old.d=TXT.d;TXT.d=t;CUR=D;M0=build(D);const anos=anosDe(M0);if(!anos.includes(ANO))ANO=anos[anos.length-1]||ANO;M=viewAno(M0,ANO);res.push('BI publicado ('+c+')')}}
+  if(P){if(PRI&&JSON.stringify(PRI.ativos)===JSON.stringify(P))res.push('ativos sem mudança');
+   else{const o={fonte:nomeP,gerado:new Date().toISOString(),ativos:P},t=JSON.stringify(o),c=await publicar(ARQ_PRI,t);TXT.old.p=TXT.p;TXT.p=t;PRI=o;PRI_SRC='publicado';res.push('ativos publicados ('+c+')')}}
+  if(ign.length)res.push('ignorado: '+ign.join(', '));
+  draw();toast(res.join(' · ')+(res.some(x=>x.includes('publicad'))?'. Os outros veem em 1 a 2 minutos.':'.'))}
+ catch(e){if(e.status===401){sairEditor();toast('Token inválido ou vencido: entre de novo no Modo editor.')}
+  else if(e.status===403||e.status===404)toast('O GitHub recusou: o token precisa de Contents: Read and write em '+GH.repo+'. ('+e.message+')');
+  else toast('Não foi possível atualizar: '+e.message)}
+ finally{PUBLICANDO=false;$('#pub').disabled=false}}
+function sairEditor(){try{localStorage.removeItem(GH.chave)}catch(_){}idb('readwrite',s=>s.delete('planilhas')).catch(()=>{});editorUI()}
+const tokDlg=$('#tokDlg');
+function abrirTok(){$('#tokIn').value='';$('#tokErr').hidden=true;tokDlg.showModal();$('#tokIn').focus()}
+$('#tokCancel').onclick=()=>tokDlg.close();
+$('#tokIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#tokOk').click()});
+$('#tokOk').onclick=async()=>{const t=$('#tokIn').value.trim(),err=$('#tokErr');if(!t)return;
+ $('#tokOk').disabled=true;err.hidden=true;
+ try{const r=await gh('',{},t);if(r.full_name!==GH.repo)throw new Error('repositório errado');
+  try{localStorage.setItem(GH.chave,t)}catch(_){throw new Error('este navegador não deixa guardar o token')}
+  tokDlg.close();editorUI();toast('Modo editor ativo. Use Atualizar dados no menu da seta.')}
+ catch(e){err.textContent=e.status===401?'Token inválido ou vencido.':'Não foi possível validar o token: '+e.message;err.hidden=false}
+ finally{$('#tokOk').disabled=false}};
+$('#pub').onclick=()=>atualizarDados(false);
+$('#pubTroca').onclick=()=>atualizarDados(true);
+$('#pubSair').onclick=()=>{sairEditor();toast('Modo editor desligado neste navegador.')};
+$('#pubEntrar').onclick=abrirTok;
+editorUI();
 // Alterna entre o tema verde claro e o modo escuro.
 const bgToggle=$('#bgToggle');
 function setTheme(mode){

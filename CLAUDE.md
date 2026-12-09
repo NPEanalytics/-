@@ -8,6 +8,7 @@
 - `2027/`: outro app (PWA) com arquivos próprios. **Não mexa nesta pasta** até o responsável pedir (exceção autorizada em 08/12/2026: correção do `id` e dos caches do PWA).
 - `automacao/`: script do PC do responsável (`publicar-dados.ps1`, agendado a cada 15 min) que lê as planilhas e publica `dados.json` e `ativos_prioritarios.json` direto na `main` pela API do GitHub. Commits "Atualiza … (publicação automática)" vêm dele. Se mudar o formato desses JSON no site (`NEED`, `parsePri`, `num`, `iso`), mude o script junto.
 - O painel aberto confere esses dois arquivos a cada 5 min e se redesenha sozinho (`autoAtualizar` no `index.html`).
+- Botão único **Atualizar dados** (menu da seta, só no Modo editor): lê a planilha do BI e/ou a dos ativos (reconhece qual é qual), e publica os JSON direto pela API do GitHub. A permissão é o token do GitHub do responsável, guardado só no navegador dele (`localStorage` `dashnpe-gh-token`); não existe senha no código. As planilhas escolhidas ficam lembradas no Chrome/Edge (IndexedDB `dashnpe`).
 - `report/`: visualização do report dos ativos prioritários (PWA próprio, `report.json`), aberta pelo botão "Ver report ↗" do app principal.
 - Bibliotecas externas via CDN (ECharts e SheetJS/xlsx), guardadas em cache pelo service worker.
 
@@ -22,7 +23,7 @@ O domínio `npeanalytics.github.io` é compartilhado com outros sites (ex.: `NPE
 - Arquivo novo que o app precise offline deve entrar na lista de cache do `sw.js` correspondente.
 
 ## Segurança (raiz e `report/`)
-- Cada `index.html` tem uma `Content-Security-Policy` em `<meta>`: só carrega scripts do próprio site e de `cdnjs.cloudflare.com`, estilos e fontes do Google Fonts, sem `object`, `base` ou envio de formulários. Ao usar uma origem nova (biblioteca, API, imagem externa), inclua-a na CSP, senão o navegador bloqueia sem aviso na tela.
+- Cada `index.html` tem uma `Content-Security-Policy` em `<meta>`: só carrega scripts do próprio site e de `cdnjs.cloudflare.com`, conecta só ao próprio site, ao cdnjs, ao Google Fonts e a `api.github.com` (Modo editor), estilos e fontes do Google Fonts, sem `object`, `base` ou envio de formulários. Ao usar uma origem nova (biblioteca, API, imagem externa), inclua-a na CSP, senão o navegador bloqueia sem aviso na tela.
 - Bibliotecas do cdnjs têm `integrity` (SRI, sha512) e `crossorigin="anonymous"`. Ao trocar a versão, troque o hash junto (valor em `https://api.cdnjs.com/libraries/<lib>/<versão>?fields=sri`), senão a biblioteca não carrega.
 - Todo texto vindo de dados (`dados.json`, `ativos_prioritarios.json`, `report.json`, planilha importada) entra no HTML só com `esc()` ou `textContent`.
 - Os service workers só guardam respostas válidas e não opacas; de fora, só as bibliotecas da lista `EXTERNOS` e as fontes do Google.
