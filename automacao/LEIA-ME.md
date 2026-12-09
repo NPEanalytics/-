@@ -2,7 +2,7 @@
 
 Um agendamento no seu PC confere as planilhas a cada 15 minutos. Quando uma delas foi salva com mudanças, ele gera o `dados.json` e o `ativos_prioritarios.json` (no mesmo formato do botão Exportar do site) e envia para o GitHub. O site se atualiza sozinho, inclusive para quem estiver com o painel aberto.
 
-Precisa de: Windows com Excel instalado e o PC ligado, com você logado.
+Precisa de: Windows e o PC ligado, com você logado. Não precisa abrir o Excel: o script lê o arquivo `.xlsx`/`.xlsm` direto.
 
 ## Configurar (uma vez)
 
