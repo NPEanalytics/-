@@ -45,6 +45,8 @@ function JVal($v) {
   if ($v -is [double] -or $v -is [single] -or $v -is [decimal]) {
     $d = [double]$v
     if ([double]::IsNaN($d) -or [double]::IsInfinity($d)) { return 'null' }
+    # menor forma que volta ao mesmo número (igual ao JavaScript); o 'R' do .NET Framework às vezes põe 17 dígitos
+    foreach ($pr in 15, 16, 17) { $t = $d.ToString('G' + $pr, $Inv); if ([double]::Parse($t, $Inv) -eq $d) { return $t } }
     return $d.ToString('R', $Inv)
   }
   if ($v -is [int]) { return 'null' }   # no Excel, Int32 em Value2 é código de erro (#N/D, #REF!...)
