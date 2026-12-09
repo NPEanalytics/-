@@ -32,4 +32,5 @@ A partir daí, é só salvar a planilha. Em até 15 minutos o site recebe os dad
 - Histórico do que foi feito: `%LOCALAPPDATA%\DashboardNPE\publicar.log`.
 - A planilha é copiada antes de ser lida: pode estar aberta no Excel, e o original nunca é alterado.
 - Se faltar uma aba na planilha do BI, nada é publicado e o motivo vai para o log.
-- Para trocar as planilhas ou o token, rode `configurar.cmd` de novo.
+- Para trocar as planilhas ou o token, rode `configurar.cmd` de novo. Com as mesmas planilhas, ele não publica de novo o que já está no site.
+- A automação roda oculta (por um pequeno `rodar-oculto.vbs`): nenhuma janela aparece a cada 15 minutos.

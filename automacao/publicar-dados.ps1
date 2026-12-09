@@ -299,7 +299,7 @@ function EscolherArquivo([string]$titulo, [string]$atual) {
 # ================= Remover =================
 if ($Remover) {
   try { Unregister-ScheduledTask -TaskName $Tarefa -Confirm:$false } catch {}
-  Remove-Item -LiteralPath $TokArq, $CfgArq -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $TokArq, $CfgArq, (Join-Path $Pasta 'rodar-oculto.vbs') -ErrorAction SilentlyContinue
   Write-Host 'Agendamento, token e configuração removidos.'
   return
 }
@@ -322,11 +322,19 @@ if ($Configurar) {
   if (-not $repo.permissions.push) { throw 'o token não tem permissão de escrita em NPEanalytics/-' }
   Write-Host 'Token ok, com permissão de escrita.'
 
-  SalvarCfg ([pscustomobject]@{ dados = $dados; ativos = $ativos; dadosData = ''; ativosData = ''; dadosHash = ''; ativosHash = '' })
+  # mesmas planilhas: mantém o controle do que já foi publicado (não republica à toa)
+  $mesmo = $c -and $c.dados -eq $dados -and $c.ativos -eq $ativos
+  SalvarCfg ([pscustomobject]@{ dados = $dados; ativos = $ativos
+    dadosData = $(if ($mesmo) { $c.dadosData } else { '' }); ativosData = $(if ($mesmo) { $c.ativosData } else { '' })
+    dadosHash = $(if ($mesmo) { $c.dadosHash } else { '' }); ativosHash = $(if ($mesmo) { $c.ativosHash } else { '' }) })
 
   $dest = Join-Path $Pasta 'publicar-dados.ps1'
   if ($PSCommandPath -ne $dest) { Copy-Item -LiteralPath $PSCommandPath -Destination $dest -Force }
-  $acao = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$dest`""
+  # o agendamento chama um .vbs que abre o PowerShell totalmente oculto (sem a janela piscando a cada 15 min)
+  $vbs = Join-Path $Pasta 'rodar-oculto.vbs'
+  $cmd = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""' + $dest + '""'
+  [IO.File]::WriteAllText($vbs, ('CreateObject("WScript.Shell").Run "' + $cmd + '", 0, True' + "`r`n"), [Text.Encoding]::Default)
+  $acao = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "//B //NoLogo `"$vbs`""
   $gat  = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15) -RepetitionDuration (New-TimeSpan -Days 3650)
   $conf = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
   Register-ScheduledTask -TaskName $Tarefa -Action $acao -Trigger $gat -Settings $conf -Description 'Publica dados.json e ativos_prioritarios.json do Dashboard NPE Vale no GitHub' -Force | Out-Null
