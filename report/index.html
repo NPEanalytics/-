@@ -125,7 +125,7 @@ html,body{overflow-x:hidden}
 </head>
 <body>
 <div class="hero"><div class="wrap">
- <div class="logos"><div class="l"><img class="npe" src="../imagens/npelogob.png" alt="NPE"><img class="vale" src="../imagens/valelogob.png" alt="Vale"></div><div class="acoes"><span class="selo" id="selo">CHECK</span><a class="voltar" href="../" title="Voltar ao dashboard" aria-label="Voltar ao dashboard">←<span class="tx">&nbsp;Dashboard</span></a><button class="tema" id="tema" type="button" aria-label="Alternar tema">☀</button></div></div>
+ <div class="logos"><div class="l"><img class="npe" src="../imagens/npelogob.png" alt="NPE"><img class="vale" src="../imagens/valelogob.png" alt="Vale"></div><div class="acoes"><span class="selo" id="selo">CHECK</span><a class="voltar" id="voltar" href="../#report-diario" title="Voltar ao dashboard" aria-label="Voltar ao dashboard">←<span class="tx">&nbsp;Dashboard</span></a><button class="tema" id="tema" type="button" aria-label="Alternar tema">☀</button></div></div>
  <h1 id="titulo">ATIVOS <em>PRIORITÁRIOS</em></h1>
  <div class="sub" id="sub">Carregando…</div>
 </div></div>
@@ -277,6 +277,10 @@ const bT=$('#tema');function setTema(m){document.documentElement.dataset.theme=m
 setTema(document.documentElement.dataset.theme==='dark'?'dark':'light');
 bT.addEventListener('click',()=>{const n=document.documentElement.dataset.theme==='dark'?'light':'dark';setTema(n);try{localStorage.setItem('painel-npe-tema',n)}catch(e){}if(M){render();const k=decodeURIComponent(location.hash.slice(1));if(k&&!$('#ov').hidden)abrir(k)}});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+// ← Dashboard: se veio do dashboard (mesma guia), volta no histórico e reencontra a página como estava; senão abre o Report Diário
+document.getElementById('voltar').addEventListener('click',e=>{let r=null;try{r=new URL(document.referrer)}catch(_){}
+ const daqui=new URL('../',location.href).pathname;
+ if(r&&r.origin===location.origin&&r.pathname.startsWith(daqui)&&!r.pathname.startsWith(new URL('./',location.href).pathname)&&history.length>1){e.preventDefault();history.back()}});
 </script>
 </body>
 </html>
