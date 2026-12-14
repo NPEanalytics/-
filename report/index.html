@@ -33,6 +33,7 @@ body.trava{overflow:hidden}
 .acoes{display:flex;align-items:center;gap:8px}
 .selo{background:var(--amber);color:#1d2b2f;font:700 12px var(--font);letter-spacing:.12em;padding:6px 10px;border-radius:4px}
 .tema,.voltar{background:transparent;color:var(--head-ink);border:1px solid rgba(255,255,255,.55);border-radius:4px;height:34px;min-width:38px;padding:0 10px;font:500 14px var(--font);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.baixar[disabled]{opacity:.6;cursor:wait}
 .tema:hover,.voltar:hover{background:rgba(255,255,255,.14)}
 h1{font:700 clamp(30px,6.5vw,48px)/1 var(--disp);letter-spacing:.01em;margin:16px 0 0;text-transform:uppercase}
 h1 em{font-style:normal;color:var(--amber)}
@@ -117,7 +118,7 @@ svg text{font-family:var(--font)}
 html,body{overflow-x:hidden}
 @media(max-width:520px){
  .logos img.npe{height:28px}.logos img.vale{height:21px}.l{gap:10px}
- .selo{font-size:11px;padding:5px 8px}.voltar .tx{display:none}.tema,.voltar{height:32px;min-width:34px;padding:0 8px}
+ .selo{font-size:11px;padding:5px 8px}.voltar .tx,.baixar .tx{display:none}.tema,.voltar{height:32px;min-width:34px;padding:0 8px}
  .big{font-size:64px}.big small{font-size:34px}.r1 b{font-size:18px}.r1 span{font-size:13.5px}
  .k{padding:9px 9px}.k span{font-size:10.5px;letter-spacing:.05em}.k b{font-size:24px}.k b small{font-size:13px}.k em{font-size:12px}
 }
@@ -125,7 +126,7 @@ html,body{overflow-x:hidden}
 </head>
 <body>
 <div class="hero"><div class="wrap">
- <div class="logos"><div class="l"><img class="npe" src="../imagens/npelogob.png" alt="NPE"><img class="vale" src="../imagens/valelogob.png" alt="Vale"></div><div class="acoes"><span class="selo" id="selo">CHECK</span><a class="voltar" id="voltar" href="../#report-diario" title="Voltar ao dashboard" aria-label="Voltar ao dashboard">←<span class="tx">&nbsp;Dashboard</span></a><button class="tema" id="tema" type="button" aria-label="Alternar tema">☀</button></div></div>
+ <div class="logos"><div class="l"><img class="npe" src="../imagens/npelogob.png" alt="NPE"><img class="vale" src="../imagens/valelogob.png" alt="Vale"></div><div class="acoes"><span class="selo" id="selo">CHECK</span><button class="tema baixar" id="baixar" type="button" title="Baixar o report como imagem" aria-label="Baixar o report como imagem" hidden>⤓<span class="tx">&nbsp;Baixar imagem</span></button><a class="voltar" id="voltar" href="../#report-diario" title="Voltar ao dashboard" aria-label="Voltar ao dashboard">←<span class="tx">&nbsp;Dashboard</span></a><button class="tema" id="tema" type="button" aria-label="Alternar tema">☀</button></div></div>
  <h1 id="titulo">ATIVOS <em>PRIORITÁRIOS</em></h1>
  <div class="sub" id="sub">Carregando…</div>
 </div></div>
@@ -271,8 +272,70 @@ async function getJSON(u){try{const r=await fetch(u,{cache:'no-cache'});if(r.ok)
  }
  if(!R)R=await doAparelho();
  if(!R||!R.ativos||!R.ativos.length){$('#sub').textContent='Nenhum dado publicado';$('#main').innerHTML='<div class="vazio" style="margin-top:-40px;background:var(--card);border-radius:8px">Ainda não há dados para mostrar.<br>Atualize os <b>Ativos prioritários</b> no dashboard ou publique o <b>report.json</b> na pasta <b>report</b>.</div>';return}
- M=modelo(R);render();
+ M=modelo(R);render();$('#baixar').hidden=false;
  const h=decodeURIComponent(location.hash.slice(1));if(h&&M.A.some(a=>a.chave===h))abrir(h)})();
+/* ===== Baixar como imagem (mesmo layout no telefone e no PC; desenhado em canvas, sem biblioteca externa) ===== */
+const IMG={bg:'#e6f4e3',head:'#00776b',head2:'#0a5a52',card:'#ffffff',ink:'#1d2b2f',muted:'#5b6c71',faint:'#7a8a8f',line:'#d5dcdd',sep:'#e6ebec',soft:'#eef5ec',track:'#e6ebec',
+ teal:'#00776b',teal2:'#2a9d8f',amber:'#e9a912',amberTx:'#a87900',green:'#2e9a5a',red:'#c9382e',sub:'#cdeae5'};
+const COR={ok:IMG.green,and:IMG.teal2,agu:IMG.red,fin:IMG.amber},ROTI={ok:'CONCLUÍDO',and:'EM ANDAMENTO',agu:'AGUARDANDO',fin:'FINALIZANDO'};
+const carregaImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+function gerarImagem(){
+ return (async()=>{
+ const FB="'Barlow',system-ui,sans-serif",FC="'Barlow Condensed','Barlow',system-ui,sans-serif";
+ try{await Promise.all(['700 40px "Barlow Condensed"','600 20px "Barlow Condensed"','400 14px Barlow','600 14px Barlow','700 14px Barlow'].map(f=>document.fonts.load(f)))}catch(e){}
+ const W=660,P=20,G=10,S=2,cw=(W-2*P-2*G)/3;
+ const [lN,lV]=await Promise.all([carregaImg('../imagens/npelogob.png'),carregaImg('../imagens/valelogob.png')]);
+ const fotos={};await Promise.all(M.A.map(async a=>{fotos[a.chave]=await carregaImg(a.foto)}));
+ const linhasI=a=>linhas(a).map(([l,v,c])=>[l,v,c==='neg'?IMG.red:c==='pos'?IMG.green:c==='am'?IMG.amberTx:c==='az'?IMG.teal:IMG.ink]);
+ // alturas
+ const hCard=12+26+8+cw*.56+10+30+6+18+12+4*23+12,hLargo=12+26+8+200+12;
+ const C=M.CFG,anyFin=M.A.filter(a=>a.fin);
+ const rod=['Valores em m² · Percentual geral limitado a 100% por ativo','Dias úteis de seg. a sex., de '+fd(M.hoje)+' a '+(C.prazo?fd(C.prazo):'—')+(+C.desc?' · menos '+(+C.desc)+' descontado'+(+C.desc>1?'s':''):'')]
+  .concat(anyFin.map(a=>a.nome+': metragem batida, falta'+(a.faltaFin===1?'':'m')+' '+nf(a.faltaFin,0)+'% para finalizar (fora da pendência em m²)'));
+ let H=150+268+14;M.grupos.forEach(g=>{H+=40+(g.itens.length===1?hLargo:Math.ceil(g.itens.length/3)*(hCard+G)-G)+6});H+=20+rod.length*16+22;
+ const cv=document.createElement('canvas');cv.width=W*S;cv.height=Math.ceil(H)*S;const x=cv.getContext('2d');x.scale(S,S);x.textBaseline='alphabetic';
+ const rr=(X,Y,w,h,r,f)=>{x.beginPath();x.roundRect(X,Y,w,h,r);x.fillStyle=f;x.fill()};
+ const tx=(t,X,Y,font,cor,al='left',max)=>{x.font=font;x.fillStyle=cor;x.textAlign=al;if(max){let sz=parseFloat(font.match(/(\d+(?:\.\d+)?)px/)[1]);while(x.measureText(t).width>max&&sz>8){sz-=.5;x.font=font.replace(/\d+(?:\.\d+)?px/,sz+'px')}}x.fillText(t,X,Y);return x.measureText(t).width};
+ const capa=(im,X,Y,w,h,r)=>{x.save();x.beginPath();x.roundRect(X,Y,w,h,r);x.clip();if(im){const k=Math.max(w/im.width,h/im.height),iw=im.width*k,ih=im.height*k;x.drawImage(im,X+(w-iw)/2,Y+(h-ih)/2,iw,ih)}else{x.fillStyle=IMG.track;x.fillRect(X,Y,w,h);tx('Sem foto',X+w/2,Y+h/2+5,'600 13px '+FB,IMG.faint,'center')}x.restore()};
+ const pill=(t,X,Y,cor,txc='#fff')=>{x.font='700 10.5px '+FB;const w=x.measureText(t).width+14;rr(X,Y,w,18,4,cor);tx(t,X+7,Y+13,'700 10.5px '+FB,txc);return w};
+ const barra=(X,Y,w,h,p,cor)=>{rr(X,Y,w,h,h/2,IMG.track);if(p>0)rr(X,Y,Math.max(h,w*Math.min(100,p)/100),h,h/2,cor)};
+ // fundo e cabeçalho
+ x.fillStyle=IMG.bg;x.fillRect(0,0,W,H);const gr=x.createLinearGradient(0,0,W,215);gr.addColorStop(0,IMG.head2);gr.addColorStop(1,IMG.head);x.fillStyle=gr;x.fillRect(0,0,W,215);
+ let lx=P;if(lN){const h=34,w=lN.width*h/lN.height;x.drawImage(lN,lx,22,w,h);lx+=w+14}if(lV){const h=26,w=lV.width*h/lV.height;x.drawImage(lV,lx,26,w,h)}
+ const sl=(C.selo||'').trim().toUpperCase();if(sl){x.font='700 12px '+FB;const w=x.measureText(sl).width+24;rr(W-P-w,24,w,28,4,IMG.amber);tx(sl,W-P-w/2,43,'700 12px '+FB,IMG.ink,'center')}
+ const t=(C.titulo||'ATIVOS PRIORITÁRIOS').trim().toUpperCase().split(/\s+/);let tw=tx(t[0]+' ',P,112,'700 46px '+FC,'#fff');if(t.length>1)tx(t.slice(1).join(' '),P+tw,112,'700 46px '+FC,IMG.amber);
+ x.font='400 15px '+FB;const s1='Medições até ',s2=fd(M.ult),s3=' · Report de ',s4=fdy(M.hoje);let sx=P;
+ [[s1,'400',IMG.sub],[s2,'700','#fff'],[s3,'400',IMG.sub],[s4,'700','#fff']].forEach(([s,w,c])=>{sx+=tx(s,sx,140,w+' 15px '+FB,c)});
+ // resumo
+ let y=158;x.save();x.shadowColor='rgba(10,40,40,.14)';x.shadowBlur=16;x.shadowOffsetY=4;rr(P,y,W-2*P,268,10,IMG.card);x.restore();
+ const ix=P+18,iw=W-2*P-36;let bw=tx(nf(M.pct,0),ix,y+78,'700 80px '+FC,IMG.teal);tx('%',ix+bw+2,y+78,'700 40px '+FC,IMG.teal);
+ tx('do escopo realizado',ix+bw+48,y+46,'600 21px '+FB,IMG.ink);tx(nf(M.feito,0)+' de '+nf(M.esc,0)+' m² · '+M.A.length+' ativos',ix+bw+48,y+68,'400 14px '+FB,IMG.muted);
+ barra(ix,y+96,iw,12,M.pct,IMG.teal);
+ const kw=(iw-20)/3,ky=y+122,ks=[['REALIZADO',nf(M.real,0),'m²','medido',IMG.teal,IMG.soft,IMG.ink],['PENDÊNCIA',nf(M.pend,0),'m²','a executar',IMG.red,IMG.soft,IMG.red],
+  ['PRAZO '+(C.prazo?fd(C.prazo):''),String(M.du),M.du===1?'dia útil':'dias úteis',M.porDia!=null?nf(M.porDia,0)+' m²/dia':'a partir de hoje',IMG.sub,IMG.head,'#fff']];
+ ks.forEach(([l,v,u,e,lc,bg,vc],i)=>{const X=ix+i*(kw+10);rr(X,ky,kw,74,8,bg);if(i<2){x.strokeStyle=IMG.line;x.lineWidth=1;x.beginPath();x.roundRect(X+.5,ky+.5,kw-1,73,8);x.stroke()}
+  tx(l,X+12,ky+20,'700 11px '+FB,i===2?IMG.sub:lc);const vw=tx(v,X+12,ky+48,'700 28px '+FC,vc);tx(u,X+16+vw,ky+48,(i===2?'600':'500')+' 14px '+FB,i===2?'#fff':vc===IMG.red?IMG.red:IMG.ink);tx(e,X+12,ky+66,'500 12px '+FB,i===2?IMG.sub:vc===IMG.red?IMG.red:IMG.muted)});
+ const sy=ky+86;[['ok','Concluídos',IMG.green],['and','Andamento',IMG.teal2],['agu','Aguardando',IMG.red]].forEach(([k,l,c],i)=>{const X=ix+i*(kw+10);rr(X,sy,kw,40,8,c);
+  x.font='700 24px '+FC;const n=String(M.cont[k]),nw=x.measureText(n).width;x.font='700 15px '+FB;const lw=x.measureText(l).width,tot=nw+8+lw,x0=X+(kw-tot)/2;tx(n,x0,sy+28,'700 24px '+FC,'#fff');tx(l,x0+nw+8,sy+26,'700 15px '+FB,'#fff',undefined,kw-nw-20)});
+ y+=268+14;
+ // grupos
+ const cab=(a,X,Y,w)=>{x.beginPath();x.arc(X+13,Y+13,13,0,7);x.fillStyle=IMG.head2;x.fill();tx(String(a.n),X+13,Y+18,'700 13px '+FB,'#fff','center');tx(a.nome,X+32,Y+20,'700 20px '+FC,IMG.ink,'left',w-34)};
+ const kvs=(a,X,Y,w,lh,fs)=>{linhasI(a).forEach(([l,v,c],i)=>{const yy=Y+i*lh;tx(l,X,yy+lh-7,'400 '+fs+'px '+FB,IMG.muted);tx(v,X+w,yy+lh-7,'700 '+fs+'px '+FB,c,'right');if(i<3){x.fillStyle=IMG.sep;x.fillRect(X,yy+lh-.5,w,1)}})};
+ M.grupos.forEach(g=>{y+=14;tx(g.nome.toUpperCase(),P+2,y+12,'700 17px '+FC,IMG.head2);x.font='700 17px '+FC;const gw=x.measureText(g.nome.toUpperCase()).width;x.letterSpacing='0px';x.fillStyle=IMG.line;x.fillRect(P+gw+14,y+6,W-2*P-gw-14,1.5);y+=26;
+  if(g.itens.length===1){const a=g.itens[0],cx=P,cwL=W-2*P;rr(cx,y,cwL,hLargo,10,IMG.card);cab(a,cx+12,y+12,cwL-24);const fw=(cwL-24)*.53,fy=y+46;capa(fotos[a.chave],cx+12,fy,fw,200,6);
+   const rx=cx+12+fw+16,rw=cwL-24-fw-16;tx(pctTxt(a),rx,fy+42,'700 44px '+FC,COR[a.st]===IMG.amber?IMG.amberTx:COR[a.st]);pill(ROTI[a.st],rx,fy+54,COR[a.st],a.st==='fin'?IMG.ink:'#fff');barra(rx,fy+82,rw,9,a.p,COR[a.st]);kvs(a,rx,fy+98,rw,25,14.5);y+=hLargo}
+  else{g.itens.forEach((a,i)=>{const X=P+(i%3)*(cw+G),Y=y+Math.floor(i/3)*(hCard+G);rr(X,Y,cw,hCard,10,IMG.card);cab(a,X+10,Y+12,cw-20);const fw=cw-20,fh=cw*.56;capa(fotos[a.chave],X+10,Y+46,fw,fh,6);
+   let yy=Y+46+fh+38;tx(pctTxt(a),X+10,yy,'700 34px '+FC,COR[a.st]===IMG.amber?IMG.amberTx:COR[a.st],'left',fw);pill(ROTI[a.st],X+10,yy+8,COR[a.st],a.st==='fin'?IMG.ink:'#fff');barra(X+10,yy+34,fw,8,a.p,COR[a.st]);kvs(a,X+10,yy+46,fw,23,12.5)});
+   y+=Math.ceil(g.itens.length/3)*(hCard+G)-G}
+  y+=6});
+ y+=20;rod.forEach((l,i)=>tx(l,W/2,y+i*16,'400 12px '+FB,IMG.muted,'center',W-2*P));
+ return new Promise(r=>cv.toBlob(r,'image/png'))})()}
+$('#baixar').addEventListener('click',async()=>{const b=$('#baixar');if(!M||b.disabled)return;b.disabled=true;
+ try{const blob=await gerarImagem();if(!blob)throw new Error('falha');const nome='report-ativos-prioritarios-'+M.hoje+'.png',f=new File([blob],nome,{type:'image/png'});
+  // telefone: abre o compartilhar (salvar na galeria, WhatsApp...); PC: baixa o arquivo
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Report dos ativos prioritários'});return}catch(e){if(e.name==='AbortError')return}}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+ catch(e){alert('Não foi possível gerar a imagem.')}finally{b.disabled=false}});
 const bT=$('#tema');function setTema(m){document.documentElement.dataset.theme=m;bT.textContent=m==='dark'?'☾':'☀';bT.title=m==='dark'?'Ativar tema claro':'Ativar tema escuro'}
 setTema(document.documentElement.dataset.theme==='dark'?'dark':'light');
 bT.addEventListener('click',()=>{const n=document.documentElement.dataset.theme==='dark'?'light':'dark';setTema(n);try{localStorage.setItem('painel-npe-tema',n)}catch(e){}if(M){render();const k=decodeURIComponent(location.hash.slice(1));if(k&&!$('#ov').hidden)abrir(k)}});
