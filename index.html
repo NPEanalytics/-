@@ -1325,8 +1325,8 @@ if('serviceWorker' in navigator){
  function poeBotao(){
   document.querySelectorAll('#main section.card h3').forEach(h=>{
    if(!/^\s*Curva S/i.test(h.textContent)||h.querySelector('.btn-report'))return;
-   const a=document.createElement('a');a.className='btn-report';a.href=URL_REPORT;a.target='_blank';a.rel='noopener';
-   a.title='Abrir a visualização do report dos ativos prioritários';a.textContent='Ver report ↗';h.appendChild(a)})}
+   const a=document.createElement('a');a.className='btn-report';a.href=URL_REPORT; // abre na mesma guia; o ← Dashboard do report volta para cá
+   a.title='Abrir a visualização do report dos ativos prioritários';a.textContent='Ver report →';h.appendChild(a)})}
  const main=document.getElementById('main');
  if(main){new MutationObserver(poeBotao).observe(main,{childList:true,subtree:true});poeBotao()}
 })();
