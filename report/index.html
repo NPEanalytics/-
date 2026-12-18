@@ -157,7 +157,7 @@ function modelo(R){
   const ultA=ult?sum(x.medicoes.filter(m=>m.d===ult).map(m=>m.a)):(x.medicoes.length?x.medicoes[x.medicoes.length-1].a:null);
   const porDia={};x.medicoes.forEach(m=>{const k=m.d||'(sem data)';porDia[k]=(porDia[k]||0)+m.a});
   return {chave:x.chave,grupo,nome:(aj.nome||'').trim()||nomeP,escopo:x.escopo,real,ult,ultA,fin,faltaFin,p,medicoes:x.medicoes,porDia,
-   feito:fin?x.escopo:Math.min(real,x.escopo),st:fin?(faltaFin>0?'fin':'ok'):['ok','and','agu'].includes(aj.st)?aj.st:(p>=100||(x.escopo>0&&real>=x.escopo-0.005))?'ok':p>0?'and':'agu', // status manual do Report Check vence o automático
+   feito:fin?x.escopo:Math.min(real,x.escopo),st:fin?(faltaFin>0?'fin':'ok'):(p>=100||(x.escopo>0&&real>=x.escopo-0.005))?'ok':['ok','and','agu'].includes(aj.st)?aj.st:p>0?'and':'agu', // status manual do Report Check vence o automático
    foto:(R.fotos||{})[x.chave]||null}});
  const ordem=[];A.forEach(a=>{if(!ordem.includes(a.grupo))ordem.push(a.grupo)});
  const grupos=ordem.map(g=>({nome:g,itens:A.filter(a=>a.grupo===g).sort((a,b)=>b.p-a.p)}));let n=0;grupos.forEach(g=>g.itens.forEach(a=>a.n=++n));
