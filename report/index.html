@@ -257,7 +257,7 @@ async function doAparelho(){ // sem report.json publicado: usa o que foi carrega
  return new Promise(res=>{try{const r=indexedDB.open('report-check',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
   r.onsuccess=()=>{const db=r.result,t=db.transaction('kv'),st=t.objectStore('kv'),o={};let p=4;['dados','fotos','ajustes','cfg'].forEach(k=>{const q=st.get(k);q.onsuccess=()=>{o[k]=q.result;if(!--p)res(o.dados?{...o.dados,fotos:o.fotos||{},ajustes:o.ajustes||{},cfg:o.cfg||{},gerado:o.dados.em,local:true}:null)};q.onerror=()=>{if(!--p)res(null)}})};r.onerror=()=>res(null)}catch(e){res(null)}})}
 async function getJSON(u){try{const r=await fetch(u,{cache:'no-cache'});if(r.ok)return {j:await r.json(),lm:r.headers.get('Last-Modified')}}catch(e){}return null}
-(async function init(){
+async function init(t=0){
  // Metragens e datas: ativos_prioritarios.json do dashboard (atualizado pela página "Report (Ativos prioritários)").
  // Fotos, nomes, ajustes e prazo: report.json publicado pelo app Report de Check.
  const [rj,ap]=await Promise.all([getJSON('report.json'),getJSON('../ativos_prioritarios.json')]);
@@ -277,9 +277,11 @@ async function getJSON(u){try{const r=await fetch(u,{cache:'no-cache'});if(r.ok)
   R=Object.assign({fotos:{},ajustes:{},cfg:{}},R||{},usaDash?{ativos,arquivo:ap.j.fonte||(R&&R.arquivo),fonteDash:true}:{fonteDash:false},{atualizado:lm?lm.toISOString():null});
  }
  if(!R)R=await doAparelho();
+ if((!R||!R.ativos||!R.ativos.length)&&t<5){$('#sub').textContent='Carregando… (tentando de novo)';setTimeout(()=>init(t+1),3000*(t+1));return} // falha momentânea de rede/publicação: tenta de novo antes de dizer que não há dados
  if(!R||!R.ativos||!R.ativos.length){$('#sub').textContent='Nenhum dado publicado';$('#main').innerHTML='<div class="vazio" style="margin-top:-40px;background:var(--card);border-radius:8px">Ainda não há dados para mostrar.<br>Atualize os <b>Ativos prioritários</b> no dashboard ou publique o <b>report.json</b> na pasta <b>report</b>.</div>';return}
  M=modelo(R);render();$('#baixar').hidden=false;
- const h=decodeURIComponent(location.hash.slice(1));if(h&&M.A.some(a=>a.chave===h))abrir(h)})();
+ const h=decodeURIComponent(location.hash.slice(1));if(h&&M.A.some(a=>a.chave===h))abrir(h)}
+init();
 /* ===== Baixar como imagem (mesmo layout no telefone e no PC; desenhado em canvas, sem biblioteca externa) ===== */
 const IMG={bg:'#e6f4e3',head:'#00776b',head2:'#0a5a52',card:'#ffffff',ink:'#1d2b2f',muted:'#5b6c71',faint:'#7a8a8f',line:'#d5dcdd',sep:'#e6ebec',soft:'#eef5ec',track:'#e6ebec',
  teal:'#00776b',teal2:'#2a9d8f',amber:'#e9a912',amberTx:'#a87900',green:'#2e9a5a',red:'#c9382e',sub:'#cdeae5'};
