@@ -169,6 +169,11 @@ function modelo(R){
  const cont={ok:0,and:0,agu:0};A.forEach(a=>cont[a.st==='fin'?'and':a.st]++);
  return {A,grupos,esc,feito,real:sum(A.map(a=>a.real)),pend,pct:esc?feito/esc*100:0,du,porDia:du?pend/du:null,ult:A.map(a=>a.ult).filter(Boolean).sort().pop()||null,cont,CFG,hoje}}
 
+// Pendência: com a metragem toda feita e algum ativo marcado "falta finalizar", mostra o % que falta desse ativo
+function pendInfo(M){const fins=M.A.filter(a=>a.st==='fin'&&a.faltaFin>0);
+ if(M.pend<0.5&&fins.length===1)return {v:nf(fins[0].faltaFin,0),u:'%',e:fins[0].nome+' a finalizar'};
+ if(M.pend<0.5&&fins.length>1)return {v:String(fins.length),u:'ativos',e:'a finalizar: '+fins.map(a=>a.nome+' '+nf(a.faltaFin,0)+'%').join(', ')};
+ return {v:nf(M.pend,0),u:'m²',e:'a executar'+(fins.length?' + '+fins.length+' a finalizar':'')}}
 function linhas(a){const r=[['Escopo',nf(a.escopo),''],['Realizado',nf(a.real),'']];
  if(a.fin)r.push(['Falta finalizar',nf(a.faltaFin,0)+'%','am']);
  else{const f=a.escopo-a.real;r.push(f>0.005?['Falta',nf(f),'neg']:f<-0.005?['Acima','+'+nf(-f),'pos']:['Falta','0,00','pos'])}
@@ -186,7 +191,7 @@ function render(){
   <div class="r1"><div class="big">${nf(M.pct,0)}<small>%</small></div><div><b>do escopo realizado</b><span>${nf(M.feito,0)} de ${nf(M.esc,0)} m² · ${M.A.length} ativos</span></div></div>
   <div class="mbar"><i style="width:${Math.min(100,M.pct).toFixed(1)}%"></i></div>
   <div class="k3"><div class="k"><span>Realizado</span><b>${nf(M.real,0)} <small>m²</small></b><em>medido</em></div>
-  <div class="k red"><span>Pendência</span><b>${nf(M.pend,0)} <small>m²</small></b><em>a executar</em></div>
+  <div class="k red"><span>Pendência</span><b>${esc(pendInfo(M).v)} <small>${pendInfo(M).u}</small></b><em>${esc(pendInfo(M).e)}</em></div>
   <div class="k dark"><span>Prazo ${C.prazo?fd(C.prazo):''}</span><b>${M.du} <small>${M.du===1?'dia útil':'dias úteis'}</small></b><em>${M.porDia!=null?'≈ '+nf(M.porDia,0)+' m²/dia':'a partir de hoje'}</em></div></div>
  </section>
  <div class="filtros" role="group" aria-label="Filtrar por área"><button class="chip${FA?'':' on'}" data-fa="">Todas as áreas</button>${M.grupos.map(g=>`<button class="chip${FA===g.nome?' on':''}" data-fa="${esc(g.nome)}">${esc(g.nome)} <b>${g.itens.length}</b></button>`).join('')}</div>
@@ -312,10 +317,10 @@ function gerarImagem(){
  const ix=P+18,iw=W-2*P-36;let bw=tx(nf(M.pct,0),ix,y+78,'700 80px '+FC,IMG.teal);tx('%',ix+bw+2,y+78,'700 40px '+FC,IMG.teal);
  tx('do escopo realizado',ix+bw+48,y+46,'600 21px '+FB,IMG.ink);tx(nf(M.feito,0)+' de '+nf(M.esc,0)+' m² · '+M.A.length+' ativos',ix+bw+48,y+68,'400 14px '+FB,IMG.muted);
  barra(ix,y+96,iw,12,M.pct,IMG.teal);
- const kw=(iw-20)/3,ky=y+122,ks=[['REALIZADO',nf(M.real,0),'m²','medido',IMG.teal,IMG.soft,IMG.ink],['PENDÊNCIA',nf(M.pend,0),'m²','a executar',IMG.red,IMG.soft,IMG.red],
+ const kw=(iw-20)/3,ky=y+122,ks=[['REALIZADO',nf(M.real,0),'m²','medido',IMG.teal,IMG.soft,IMG.ink],['PENDÊNCIA',pendInfo(M).v,pendInfo(M).u,pendInfo(M).e,IMG.red,IMG.soft,IMG.red],
   ['PRAZO '+(C.prazo?fd(C.prazo):''),String(M.du),M.du===1?'dia útil':'dias úteis',M.porDia!=null?nf(M.porDia,0)+' m²/dia':'a partir de hoje',IMG.sub,IMG.head,'#fff']];
  ks.forEach(([l,v,u,e,lc,bg,vc],i)=>{const X=ix+i*(kw+10);rr(X,ky,kw,74,8,bg);if(i<2){x.strokeStyle=IMG.line;x.lineWidth=1;x.beginPath();x.roundRect(X+.5,ky+.5,kw-1,73,8);x.stroke()}
-  tx(l,X+12,ky+20,'700 11px '+FB,i===2?IMG.sub:lc);const vw=tx(v,X+12,ky+48,'700 28px '+FC,vc);tx(u,X+16+vw,ky+48,(i===2?'600':'500')+' 14px '+FB,i===2?'#fff':vc===IMG.red?IMG.red:IMG.ink);tx(e,X+12,ky+66,'500 12px '+FB,i===2?IMG.sub:vc===IMG.red?IMG.red:IMG.muted)});
+  tx(l,X+12,ky+20,'700 11px '+FB,i===2?IMG.sub:lc);const vw=tx(v,X+12,ky+48,'700 28px '+FC,vc);tx(u,X+16+vw,ky+48,(i===2?'600':'500')+' 14px '+FB,i===2?'#fff':vc===IMG.red?IMG.red:IMG.ink);tx(e,X+12,ky+66,'500 12px '+FB,i===2?IMG.sub:vc===IMG.red?IMG.red:IMG.muted,'left',kw-24)});
  const sy=ky+86,qs=[['ok','Concluídos',IMG.green],['and','Andamento',IMG.teal2],['agu','Aguardando andaime',IMG.red]],qw=(iw-10*(qs.length-1))/qs.length;qs.forEach(([k,l,c],i)=>{const X=ix+i*(qw+10),kw=qw;if(M.cont[k]===1)l={ok:'Concluído'}[k]||l;rr(X,sy,kw,40,8,c);
   x.font='700 24px '+FC;const n=String(M.cont[k]),nw=x.measureText(n).width;x.font='700 15px '+FB;const lw=x.measureText(l).width,tot=nw+8+lw,x0=X+(kw-tot)/2;tx(n,x0,sy+28,'700 24px '+FC,'#fff');tx(l,x0+nw+8,sy+26,'700 15px '+FB,'#fff',undefined,kw-nw-20)});
  y+=268+14;
