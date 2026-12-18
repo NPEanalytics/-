@@ -256,7 +256,15 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#zoom').hidden)$('#zo
 async function doAparelho(){ // sem report.json publicado: usa o que foi carregado no app neste aparelho
  return new Promise(res=>{try{const r=indexedDB.open('report-check',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
   r.onsuccess=()=>{const db=r.result,t=db.transaction('kv'),st=t.objectStore('kv'),o={};let p=4;['dados','fotos','ajustes','cfg'].forEach(k=>{const q=st.get(k);q.onsuccess=()=>{o[k]=q.result;if(!--p)res(o.dados?{...o.dados,fotos:o.fotos||{},ajustes:o.ajustes||{},cfg:o.cfg||{},gerado:o.dados.em,local:true}:null)};q.onerror=()=>{if(!--p)res(null)}})};r.onerror=()=>res(null)}catch(e){res(null)}})}
-async function getJSON(u){try{const r=await fetch(u,{cache:'no-cache'});if(r.ok)return {j:await r.json(),lm:r.headers.get('Last-Modified')}}catch(e){}return null}
+// ?t=agora: passa por cima do cache da CDN do GitHub Pages; TXTR guarda o texto lido para saber se mudou
+const TXTR={};
+async function getJSON(u){try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const t=await r.text();TXTR[u]=t;return {j:JSON.parse(t),lm:r.headers.get('Last-Modified')}}}catch(e){}return null}
+// com a página aberta: confere a cada 1 min (e ao voltar para a aba) se report.json ou ativos_prioritarios.json mudaram e redesenha sozinho
+async function mudou(u){try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const t=await r.text();return !!t&&!!TXTR[u]&&t!==TXTR[u]}catch(e){return false}}
+let SWREG=null;
+async function conferir(){if(SWREG)SWREG.update().catch(()=>{});if(document.hidden||!M||!$('#ov').hidden||!$('#zoom').hidden)return;
+ if(await mudou('report.json')||await mudou('../ativos_prioritarios.json'))init()}
+setInterval(conferir,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)conferir()});addEventListener('focus',conferir);
 async function init(t=0){
  // Metragens e datas: ativos_prioritarios.json do dashboard (atualizado pela página "Report (Ativos prioritários)").
  // Fotos, nomes, ajustes e prazo: report.json publicado pelo app Report de Check.
@@ -347,7 +355,10 @@ $('#baixar').addEventListener('click',async()=>{const b=$('#baixar');if(!M||b.di
 const bT=$('#tema');function setTema(m){document.documentElement.dataset.theme=m;bT.textContent=m==='dark'?'☾':'☀';bT.title=m==='dark'?'Ativar tema claro':'Ativar tema escuro'}
 setTema(document.documentElement.dataset.theme==='dark'?'dark':'light');
 bT.addEventListener('click',()=>{const n=document.documentElement.dataset.theme==='dark'?'light':'dark';setTema(n);try{localStorage.setItem('painel-npe-tema',n)}catch(e){}if(M){render();const k=decodeURIComponent(location.hash.slice(1));if(k&&!$('#ov').hidden)abrir(k)}});
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{SWREG=r}).catch(()=>{}));
+ // versão nova do report publicada: recarrega sozinho (sem Ctrl+Shift+R)
+ let tinhaSW=!!navigator.serviceWorker.controller,recarregando=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(tinhaSW&&!recarregando){recarregando=true;location.reload()}tinhaSW=true})}
 // ← Dashboard: se veio do dashboard (mesma guia), volta no histórico e reencontra a página como estava; senão abre o Report Diário
 document.getElementById('voltar').addEventListener('click',e=>{let r=null;try{r=new URL(document.referrer)}catch(_){}
  const daqui=new URL('../',location.href).pathname;
