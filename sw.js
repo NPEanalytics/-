@@ -1,6 +1,6 @@
 // Service worker do Dashboard NPE Vale
 // Ao alterar qualquer arquivo do app, aumente a versão abaixo para forçar a atualização.
-const VERSAO = 'dashboard-npe-raiz-v35';
+const VERSAO = 'dashboard-npe-raiz-v36';
 const CACHE_APP = VERSAO + '-app';
 const CACHE_EXT = VERSAO + '-ext';
 
@@ -48,7 +48,8 @@ async function redePrimeiro(req) {
   const cache = await caches.open(CACHE_APP);
   try {
     const resp = await fetch(req, { cache: 'no-cache' });
-    if (resp && resp.ok && resp.type === 'basic') cache.put(req, resp.clone());
+    // guarda sem a consulta (?t=...): uma cópia por arquivo
+    if (resp && resp.ok && resp.type === 'basic') { const u = new URL(req.url); cache.put(u.origin + u.pathname, resp.clone()); }
     return resp;
   } catch (_) {
     return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html'));
